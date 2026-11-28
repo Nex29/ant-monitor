@@ -1,0 +1,1792 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121a27">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="description" content="Quotazioni, volumi, IPO, conti e simulatore per il titolo Anthropic (NASDAQ: ANT).">
+
+<title>ANT Monitor – Anthropic in Borsa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: barra quotazione fissa in alto, schede per area (panoramica, grafico, IPO, conti, calendario, analisti, simulatore, diario) */
+:root{
+  --bg:#f3f5f9; --surface:#ffffff; --ink:#0f1a2b; --muted:#5a6678; --line:#dce2eb;
+  --accent:#2a4fd0; --accent-soft:#e6ecfd;
+  --up:#11805b; --down:#c03838; --warn:#a86d12;
+  --font-display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0b111b; --surface:#121a27; --ink:#e6ebf3; --muted:#93a0b5; --line:#243046;
+    --accent:#7f9cff; --accent-soft:#1b2747;
+    --up:#3bcf90; --down:#ff6d6d; --warn:#e3aa4c;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0b111b; --surface:#121a27; --ink:#e6ebf3; --muted:#93a0b5; --line:#243046;
+  --accent:#7f9cff; --accent-soft:#1b2747;
+  --up:#3bcf90; --down:#ff6d6d; --warn:#e3aa4c;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.5}
+a{color:var(--accent)}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0;line-height:1.15}
+h2{font-size:1.35rem;font-weight:600}
+h3{font-size:1.05rem;font-weight:600}
+.num,.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+@media (max-width:480px){.wrap{padding:0 16px}}
+
+/* Barra quotazione */
+.quote{background:var(--surface);border-bottom:1px solid var(--line)}
+.quote-in{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:flex-end;justify-content:space-between;padding-top:20px;padding-bottom:16px}
+.ident{display:flex;flex-direction:column;gap:4px}
+.ticker{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ticker h1{font-size:1.7rem;font-weight:700}
+.chip{display:inline-flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:.75rem;padding:2px 8px;border-radius:4px;border:1px solid var(--line);color:var(--muted);background:var(--bg)}
+.chip.up{color:var(--up);border-color:currentColor;background:transparent}
+.chip.down{color:var(--down);border-color:currentColor;background:transparent}
+.chip.warn{color:var(--warn);border-color:currentColor;background:transparent}
+.chip.acc{color:var(--accent);border-color:currentColor;background:transparent}
+.sub{color:var(--muted);font-size:.85rem}
+.price-block{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.price{font-family:var(--font-mono);font-size:2.4rem;font-weight:600;letter-spacing:-.02em}
+.delta{font-family:var(--font-mono);font-size:1rem;font-weight:500}
+.up-t{color:var(--up)} .down-t{color:var(--down)}
+
+/* Schede */
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.tabs-in{display:flex;gap:2px;overflow-x:auto;scrollbar-width:thin}
+.tabs a{flex:0 0 auto;padding:12px 14px;text-decoration:none;color:var(--muted);font-weight:500;font-size:.92rem;border-bottom:2px solid transparent}
+.tabs a:hover{color:var(--ink)}
+.tabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent)}
+.tabs a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+main{padding:24px 0 48px}
+section.view{display:none;flex-direction:column;gap:20px}
+section.view.on{display:flex}
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+@media (max-width:480px){.kpi .val{font-size:1.2rem}.price{font-size:2rem}.card{padding:14px}}
+.g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+@media (max-width:480px){.g2{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.kpi .lab{font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.kpi .val{font-family:var(--font-mono);font-size:1.45rem;font-weight:600}
+.kpi .note{font-size:.82rem;color:var(--muted)}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.lede{color:var(--muted);max-width:70ch;margin:0}
+p{margin:0}
+.chart-box{position:relative;height:300px;width:100%}
+.chart-box.sm{height:230px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.04em}
+td.r,th.r{text-align:right}
+td.num{white-space:nowrap}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.82rem;color:var(--muted)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+
+/* Timeline */
+.tl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.tl li{display:grid;grid-template-columns:110px 1fr;gap:14px;padding:10px 0;border-bottom:1px solid var(--line)}
+.tl li:last-child{border-bottom:0}
+.tl .when{font-family:var(--font-mono);font-size:.82rem;color:var(--muted)}
+.tl .what b{font-weight:600}
+@media (max-width:480px){.tl li{grid-template-columns:1fr;gap:2px}}
+
+/* Calendario */
+.ev{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.ev:last-child{border-bottom:0}
+.ev .date{font-family:var(--font-mono);font-size:.85rem;min-width:96px}
+.ev .stripe{width:4px;align-self:stretch;border-radius:2px;background:var(--accent)}
+.ev.risk .stripe{background:var(--down)}
+.ev.past{opacity:.6}
+.ev-body{display:flex;flex-direction:column;gap:2px}
+@media (max-width:520px){.ev{grid-template-columns:auto 1fr}.ev .chip{grid-column:2}}
+
+/* Form */
+.form{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:.82rem;color:var(--muted)}
+input,select,textarea{font:inherit;font-family:var(--font-mono);font-size:.92rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%}
+textarea{min-height:90px;resize:vertical}
+input[type=range]{padding:0;accent-color:var(--accent)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;font-weight:500;font-size:.9rem;border-radius:6px;padding:8px 14px;cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:#fff}
+:root[data-theme="dark"] button,
+:root:not([data-theme="light"]) button{color:#fff}
+button.ghost{background:transparent;color:var(--accent)}
+button.del{background:transparent;color:var(--down);border-color:var(--line);padding:4px 10px;font-size:.8rem}
+.msg{font-size:.85rem;min-height:1.2em}
+.big-out{font-family:var(--font-mono);font-size:1.6rem;font-weight:600}
+.notice{border-left:3px solid var(--warn);background:var(--surface);padding:12px 16px;border-radius:0 8px 8px 0;font-size:.88rem;color:var(--muted);border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.notice b{color:var(--ink)}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.src{font-size:.78rem;color:var(--muted)}
+.news{display:flex;flex-direction:column}
+.news a{display:grid;grid-template-columns:92px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink)}
+.news a:last-child{border-bottom:0}
+.news a:hover .t{color:var(--accent)}
+.news .d{font-family:var(--font-mono);font-size:.8rem;color:var(--muted)}
+.news .s{font-size:.8rem;color:var(--muted)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+footer{color:var(--muted);font-size:.8rem;padding:0 0 calc(32px + env(safe-area-inset-bottom))}
+.quote{padding-top:env(safe-area-inset-top)}
+.refresh{display:flex;align-items:center;gap:12px;flex-wrap:wrap;width:100%}
+button[disabled]{opacity:.6;cursor:wait}
+button[hidden]{display:none}
+.check{display:flex;gap:10px;align-items:center;font-size:.92rem}
+.check input{width:auto}
+ol.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+[hidden]{display:none!important}
+.chart-box.tall{height:380px}
+.chart-box.xs{height:170px}
+@media (max-width:480px){.chart-box.tall{height:320px}}
+.ta-bar{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end}
+#ta-panels{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+@media (max-width:480px){#ta-panels{grid-template-columns:1fr}}
+#st-params{grid-column:auto}
+.segs{display:flex;flex-wrap:wrap;gap:8px}
+button.seg{background:transparent;color:var(--ink);border-color:var(--line)}
+button.seg.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+h3.grp{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.ind-row{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;padding:12px 0;border-bottom:1px solid var(--line);align-items:start}
+.ind-row:last-child{border-bottom:0}
+.ind-txt p{margin-top:2px}
+.ind-params{grid-column:2;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.ind-row:not(.on) .ind-params{opacity:.55}
+.ind-params input{padding:6px 8px}
+.switch{position:relative;display:inline-block;width:44px;height:26px;margin-top:2px;cursor:pointer}
+.switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.switch .knob{position:absolute;inset:0;background:var(--line);border-radius:13px;transition:background .15s}
+.switch .knob::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.switch input:checked + .knob{background:var(--accent)}
+.switch input:checked + .knob::after{transform:translateX(18px)}
+.switch input:focus-visible + .knob{outline:2px solid var(--accent);outline-offset:2px}
+.tv-box{height:72vh;min-height:420px;width:100%;border-radius:6px;overflow:hidden}
+.alert-banner{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--warn);border-left-width:4px;background:var(--surface);border-radius:8px;padding:12px 16px;font-weight:500}
+</style>
+</head>
+<body>
+
+<header class="quote">
+  <div class="wrap quote-in">
+    <div class="ident">
+      <div class="ticker">
+        <h1>Anthropic, PBC</h1>
+        <span class="chip acc">NASDAQ: ANT</span>
+        <span class="chip" id="mkt-status">Mercato chiuso</span>
+      </div>
+      <div class="sub" id="asof">Ultima chiusura</div>
+    </div>
+    <div class="price-block">
+      <span class="price" id="last-price">—</span>
+      <span class="delta" id="last-delta">—</span>
+      <span class="chip" id="vs-ipo">—</span>
+    </div>
+    <div class="refresh">
+      <button type="button" id="btn-refresh">Aggiorna</button>
+      <span class="sub" id="refresh-status" role="status">—</span>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs" aria-label="Sezioni">
+  <div class="wrap tabs-in" id="tabs">
+    <a href="#panoramica">Panoramica</a>
+    <a href="#grafico">Prezzi e volumi</a>
+    <a href="#tecnica">Analisi tecnica</a>
+    <a href="#live">Grafico live</a>
+    <a href="#ipo">IPO</a>
+    <a href="#conti">Conti</a>
+    <a href="#calendario">Calendario</a>
+    <a href="#analisti">Analisti</a>
+    <a href="#simulatore">Simulatore</a>
+    <a href="#diario">Diario</a>
+    <a href="#impostazioni">Impostazioni</a>
+  </div>
+</nav>
+
+<main class="wrap">
+<div class="alert-banner" id="alert-banner" hidden role="alert"><span id="alert-text"></span><button type="button" class="ghost" id="alert-close">Chiudi</button></div>
+
+<!-- PANORAMICA -->
+<section class="view" id="v-panoramica">
+  <div class="grid g4" id="kpis"></div>
+
+  <div class="grid g2">
+    <div class="card">
+      <div class="head"><h3>Le sedute finora</h3><span class="src">Prezzi in USD</span></div>
+      <div class="scroll"><table id="t-days-mini"></table></div>
+      <p class="src">Il 20/11 l'apertura è il primo prezzo riportato in avvio di seduta e il massimo non è stato pubblicato dalle fonti consultate. Puoi correggerli dal Diario.</p>
+    </div>
+    <div class="card">
+      <div class="head"><h3>Cosa è successo in breve</h3></div>
+      <ul class="tl">
+        <li><span class="when">18 nov</span><span class="what"><b>Prezzo IPO fissato a $83</b>, sopra la forchetta $70–78. Raccolti circa $81,3 mld, il collocamento più grande della storia.</span></li>
+        <li><span class="when">19 nov</span><span class="what"><b>Debutto:</b> primo scambio a $111,50 (+34%), massimo $115,10, poi discesa e chiusura a $97,17 (+17%), mentre il Nasdaq perdeva terreno.</span></li>
+        <li><span class="when">20 nov</span><span class="what"><b>Seconda seduta:</b> vendite su tutto il comparto IA (Nvidia, AMD). Minimo a $83,05, a 5 centesimi dal prezzo IPO, rimbalzo e chiusura a $88,30 (−9,1%).</span></li>
+        <li><span class="when">23 nov</span><span class="what"><b>Lunedì:</b> riapre il mercato. Secondo le notizie del 19/11, debuttano anche due ETF a leva 2x di Defiance sul titolo (ANTC, ANTQ).</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card" id="live-news-card">
+    <div class="head"><h3>Ultime notizie</h3><span class="src">Da Alpha Vantage, in inglese</span></div>
+    <div class="news" id="live-news"></div>
+  </div>
+
+  <div class="card">
+    <div class="head"><h3>Notizie dell'IPO</h3><span class="src">Si aprono nel browser</span></div>
+    <div class="news" id="news"></div>
+  </div>
+
+  <div class="notice"><b>Da sapere.</b> Prezzi da Finnhub (tempo reale) e Alpha Vantage (storico, ritardo fino a 15 minuti). Si aggiornano quando apri l'app e con il tasto Aggiorna; senza rete vedi gli ultimi dati scaricati. Con Finnhub il prezzo arriva in tempo reale. Puoi anche inserire una seduta a mano nella scheda Diario. Nel fine settimana alcuni siti mostrano prezzi di "perpetual futures" o token 24/7: non sono l'azione e non danno diritti da azionista. Niente di quanto è qui costituisce consulenza finanziaria.</div>
+</section>
+
+<!-- GRAFICO -->
+<section class="view" id="v-grafico">
+  <div class="card">
+    <div class="head">
+      <h2>Andamento giornaliero</h2>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--up)"></i>Seduta in rialzo</span>
+        <span><i class="sw" style="background:var(--down)"></i>Seduta in ribasso</span>
+        <span><i class="sw" style="background:var(--accent)"></i>Prezzo IPO $83</span>
+      </div>
+    </div>
+    <p class="lede">Ogni candela mostra minimo–massimo (linea sottile) e apertura–chiusura (corpo). Nel primo giorno il "prima" è il prezzo IPO di $83: il titolo ha aperto molto sopra e ha chiuso sotto l'apertura.</p>
+    <div class="chart-box" id="price-box"><canvas id="c-price" aria-label="Grafico prezzi giornalieri ANT"></canvas></div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <div class="head"><h3>Il giorno del debutto, ora per ora</h3><span class="src">19 nov, ora di New York</span></div>
+      <div class="chart-box sm"><canvas id="c-intra" aria-label="Prezzi intraday del 19 novembre"></canvas></div>
+      <p class="src">Punti riportati dalle cronache (Nasdaq, CNBC, Forbes): non è una serie tick-by-tick completa.</p>
+    </div>
+    <div class="card">
+      <div class="head"><h3>Volumi scambiati</h3><span class="src">Milioni di azioni</span></div>
+      <div class="chart-box sm"><canvas id="c-vol" aria-label="Volumi giornalieri"></canvas></div>
+      <p class="src" id="vol-note"></p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="head"><h3>Il primo giorno in numeri</h3></div>
+    <div class="grid g4">
+      <div class="kpi"><div class="lab">Asta di apertura</div><div class="val">~108 mln</div><div class="note">azioni al primo scambio, circa $12 mld, alle 11:50 circa</div></div>
+      <div class="kpi"><div class="lab">Volume a fine seduta</div><div class="val">847,6 mln</div><div class="note">azioni alle 15:59 (Schwab); il consolidato ufficiale può differire</div></div>
+      <div class="kpi"><div class="lab">Controvalore stimato</div><div class="val" id="d1-value">—</div><div class="note">volume × prezzo medio indicativo (~$101)</div></div>
+      <div class="kpi"><div class="lab">Escursione</div><div class="val">$22,38</div><div class="note">dal minimo $92,72 al massimo $115,10 (24%)</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="head"><h3>Tutte le sedute</h3></div>
+    <div class="scroll"><table id="t-days"></table></div>
+  </div>
+</section>
+
+<!-- ANALISI TECNICA -->
+<section class="view" id="v-tecnica">
+  <div class="card">
+    <div class="head"><h2>Analisi tecnica</h2><span class="chip acc" id="ta-style-chip">—</span></div>
+    <div class="ta-bar">
+      <label class="f" for="ta-tf">Intervallo delle barre<select id="ta-tf"></select></label>
+      <label class="f" for="ta-dir">La tua posizione<select id="ta-dir"><option value="long">Long (guadagni se sale)</option><option value="short">Short (guadagni se scende)</option><option value="none">Nessuna, solo osservo</option></select></label>
+      <div class="btns"><button type="button" class="ghost" id="ta-load">Carica dati</button><a class="chip acc" href="#impostazioni">Scegli gli indicatori</a></div>
+    </div>
+    <p class="sub" id="ta-info"></p>
+    <div class="chart-box tall"><canvas id="c-ta" aria-label="Grafico a candele con indicatori"></canvas></div>
+    <div class="legend" id="ta-legend"></div>
+  </div>
+  <div class="card" id="strat-card">
+    <div class="head"><h3>Strategia</h3><span class="chip" id="st-now">—</span></div>
+    <div class="ta-bar">
+      <label class="f" for="st-id">Strategia<select id="st-id"></select></label>
+      <label class="check" for="st-show"><input type="checkbox" id="st-show"> Mostra entrate e uscite sul grafico</label>
+      <label class="check" for="st-alert"><input type="checkbox" id="st-alert"> Avvisami ai nuovi segnali</label>
+      <div class="btns"><button type="button" class="ghost" id="st-reset">Parametri del mio stile</button></div>
+    </div>
+    <p class="sub" id="st-desc"></p>
+    <div class="ind-params" id="st-params"></div>
+    <div class="grid g4" id="st-stats"></div>
+    <div class="scroll"><table id="t-st"></table></div>
+    <p class="src">Simulazione sulle barre caricate: entrata alla chiusura della barra del segnale, uscita allo stop, al target, al segnale opposto o a fine giornata. Non include commissioni né slittamento di prezzo. Su pochi dati i risultati passati non dicono nulla su quelli futuri.</p>
+  </div>
+  <div class="grid" id="ta-panels"></div>
+  <div class="card">
+    <div class="head"><h3>Lettura degli indicatori</h3><span class="chip" id="ta-summary">—</span></div>
+    <div class="scroll"><table id="t-signals"></table></div>
+    <p class="src">Lettura automatica e meccanica dell'ultima barra: gli indicatori spesso si contraddicono e su un titolo quotato da pochi giorni molti non hanno ancora abbastanza dati. Non è un segnale di acquisto o vendita.</p>
+  </div>
+</section>
+
+<!-- GRAFICO LIVE -->
+<section class="view" id="v-live">
+  <div class="card">
+    <div class="head"><h2>Grafico in diretta</h2><span class="src">TradingView</span></div>
+    <p class="sub">Grafico interattivo di TradingView, aggiornato in tempo reale: puoi cambiare intervallo, disegnare e aggiungere i suoi indicatori dal pulsante Indicatori. I dati di questo grafico restano dentro il riquadro e non alimentano avvisi e strategie dell'app.</p>
+    <div class="tv-box tradingview-widget-container" id="tv-box"></div>
+  </div>
+</section>
+
+<!-- IPO -->
+<section class="view" id="v-ipo">
+  <div class="grid g4">
+    <div class="card kpi"><div class="lab">Prezzo di collocamento</div><div class="val">$83,00</div><div class="note">forchetta iniziale $70–78</div></div>
+    <div class="card kpi"><div class="lab">Azioni collocate</div><div class="val">~980 mln</div><div class="note">956,4 mln nuove + 23,6 mln vendute dai co-fondatori</div></div>
+    <div class="card kpi"><div class="lab">Raccolta IPO</div><div class="val">$81,3 mld</div><div class="note">+ $26 mld di collocamento privato: oltre $100 mld in tutto</div></div>
+    <div class="card kpi"><div class="lab">Valutazione all'IPO</div><div class="val">~$1.500 mld</div><div class="note">su base completamente diluita</div></div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>Dal finanziamento privato alla Borsa</h3>
+      <div class="chart-box sm"><canvas id="c-val" aria-label="Valutazione nei round e all'IPO"></canvas></div>
+      <p class="src">Valutazioni post-money dei round privati e valutazione diluita all'IPO, in miliardi di dollari.</p>
+    </div>
+    <div class="card">
+      <h3>Le tappe</h3>
+      <ul class="tl">
+        <li><span class="when">feb 2026</span><span class="what"><b>Serie G:</b> $30 mld a $380 mld di valutazione (guidata da GIC e Coatue).</span></li>
+        <li><span class="when">28 mag</span><span class="what"><b>Serie H:</b> $65 mld a $965 mld (Altimeter, Dragoneer, Greenoaks, Sequoia).</span></li>
+        <li><span class="when">1 giu</span><span class="what">Deposito riservato del prospetto S-1 alla SEC.</span></li>
+        <li><span class="when">17 set</span><span class="what">Frazionamento 10 a 1 delle azioni di Classe A e N.</span></li>
+        <li><span class="when">26 ott</span><span class="what">S-1 pubblico: il titolo sarà quotato al Nasdaq come ANT.</span></li>
+        <li><span class="when">10 nov</span><span class="what">Termini dell'offerta e inizio del roadshow.</span></li>
+        <li><span class="when">18 nov</span><span class="what">Prezzo fissato a $83, sopra la forchetta.</span></li>
+        <li><span class="when">19 nov</span><span class="what">Primo giorno di scambi; il 20 nov si chiude il regolamento dell'offerta.</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>Classi di azioni</h3>
+      <div class="scroll"><table>
+        <thead><tr><th>Classe</th><th>Chi la detiene</th><th>Ruolo</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">A</td><td>Mercato (ANT)</td><td>L'unica quotata, quella che compri dal broker</td></tr>
+          <tr><td class="mono">F</td><td>Fondatori</td><td>50,1% dei diritti di voto</td></tr>
+          <tr><td class="mono">T</td><td>Long-Term Benefit Trust</td><td>Elegge la maggioranza del consiglio</td></tr>
+          <tr><td class="mono">E</td><td>Dipendenti</td><td>Azioni dei dipendenti</td></tr>
+          <tr><td class="mono">N</td><td>Investitori strategici</td><td>Es. Amazon, con circa 1,92 mld di azioni</td></tr>
+        </tbody>
+      </table></div>
+      <p class="src">Anthropic è una public benefit corporation: chi compra ANT ha poco peso nelle decisioni sul controllo.</p>
+    </div>
+    <div class="card">
+      <h3>Confronto con le IPO record</h3>
+      <div class="chart-box sm"><canvas id="c-ipos" aria-label="Confronto raccolta IPO"></canvas></div>
+      <p class="src">Raccolta in miliardi di dollari, esclusi i collocamenti privati paralleli. SpaceX: giugno 2026 a $135 per azione.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Chi ha gestito l'offerta</h3>
+    <p>22 banche collocatrici, con Goldman Sachs e Morgan Stanley come capofila (anche JPMorgan nel gruppo). Una parte è stata riservata ai piccoli investitori USA tramite Schwab, Fidelity, Robinhood, SoFi ed E*TRADE. Nvidia ha comprato azioni per $10 mld legate all'IPO, oltre ai $10 mld investiti nel 2025.</p>
+  </div>
+</section>
+
+<!-- CONTI -->
+<section class="view" id="v-conti">
+  <div class="grid g4">
+    <div class="card kpi"><div class="lab">Ricavi 1° sem. 2026</div><div class="val">$16,29 mld</div><div class="note">contro $1,16 mld un anno prima (×14)</div></div>
+    <div class="card kpi"><div class="lab">Risultato operativo 1° sem.</div><div class="val down-t">−$0,69 mld</div><div class="note">da −$2,14 mld nel 1° sem. 2025</div></div>
+    <div class="card kpi"><div class="lab">Perdita netta 1° sem.</div><div class="val down-t">−$80,75 mld</div><div class="note">quasi tutta contabile, non di cassa (vedi sotto)</div></div>
+    <div class="card kpi"><div class="lab">Net revenue retention</div><div class="val">~900%</div><div class="note">al 30 set 2026, esclusi gli abbonati Pro e Max</div></div>
+  </div>
+
+  <div class="card">
+    <div class="head">
+      <h2>Ricavi e risultato operativo per trimestre</h2>
+      <div class="legend"><span><i class="sw" style="background:var(--accent)"></i>Ricavi</span><span><i class="sw" style="background:var(--up)"></i>Utile operativo</span><span><i class="sw" style="background:var(--down)"></i>Perdita operativa</span></div>
+    </div>
+    <div class="chart-box"><canvas id="c-fin" aria-label="Ricavi e risultato operativo trimestrali 2026"></canvas></div>
+    <p class="src">Q1 = primo semestre meno Q2. Q3 è una stima: le cronache riportano ricavi +47% sul trimestre precedente e un ritorno alla perdita operativa, di cui non ho trovato l'importo.</p>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>Perché la perdita netta è così grande</h3>
+      <p>Il grosso della perdita netta deriva da una svalutazione contabile, non da soldi spesi. Una parte dei finanziamenti ricevuti può convertirsi in azioni: quando la valutazione dell'azienda sale, il loro valore stimato cresce e va registrato come costo. Nel 2025 questa voce valeva circa $34 mld su $42 mld di perdita netta. Per capire quanto costa davvero gestire l'azienda, guarda il risultato operativo.</p>
+    </div>
+    <div class="card">
+      <h3>Il 2025 e gli impegni futuri</h3>
+      <div class="scroll"><table>
+        <tbody>
+          <tr><td>Ricavi 2025</td><td class="num r">$4,59 mld</td></tr>
+          <tr><td>Perdita operativa 2025</td><td class="num r down-t">−$8,06 mld</td></tr>
+          <tr><td>Spesa per calcolo e infrastruttura 2025</td><td class="num r">$7,33 mld</td></tr>
+          <tr><td>Liquidità a fine 2025</td><td class="num r">$20,28 mld</td></tr>
+          <tr><td>Impegni per cloud e calcolo nei prossimi anni</td><td class="num r">$518 mld</td></tr>
+          <tr><td>Quota ricavi 2025 dai primi 2 clienti</td><td class="num r">quasi 25%</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+<!-- CALENDARIO -->
+<section class="view" id="v-calendario">
+  <div class="card">
+    <div class="head"><h2>Date che possono muovere il titolo</h2><span class="src" id="today-lab"></span></div>
+    <p class="lede">Le date segnate come stima derivano dal prospetto e dalle regole di mercato: le date ufficiali le comunicherà l'azienda. In rosso le date in cui possono arrivare molte azioni in vendita.</p>
+    <div id="events"></div>
+  </div>
+  <div class="card">
+    <h3>Come funziona il lock-up di Anthropic</h3>
+    <p>Gli azionisti di prima dell'IPO non possono vendere tutto subito. Anthropic sblocca le loro azioni a tappe: le cronache contano 23 date di sblocco nel primo anno, e alcune coincidono con la pubblicazione dei risultati trimestrali. Già dal primo giorno potevano essere vendute fino a 316 milioni di azioni di dirigenti, dipendenti e consulenti. Entro il 76° giorno si arriva fino a circa 1,6 miliardi, quasi il doppio dell'offerta. Nessuna tappa dipende dal prezzo del titolo.</p>
+    <div class="grid g2">
+      <div class="kpi"><div class="lab">Vendibili dal 1° giorno</div><div class="val">316 mln</div><div class="bar"><i style="width:19.6%"></i></div></div>
+      <div class="kpi"><div class="lab">Vendibili entro il 76° giorno</div><div class="val">1.612 mln</div><div class="bar"><i style="width:100%"></i></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ANALISTI -->
+<section class="view" id="v-analisti">
+  <div class="card">
+    <div class="head"><h2>Prezzi obiettivo iniziali</h2><span class="src">Confronto con l'ultima chiusura</span></div>
+    <p class="lede">Hanno avviato la copertura il primo giorno quattro società fuori dal consorzio di collocamento. Le 22 banche collocatrici devono aspettare almeno 10 giorni (regola FINRA 2241) prima di pubblicare ricerche.</p>
+    <div class="chart-box sm"><canvas id="c-targets" aria-label="Prezzi obiettivo degli analisti"></canvas></div>
+    <div class="scroll"><table id="t-targets"></table></div>
+    <p class="src">Gli obiettivi degli analisti sono opinioni a 12 mesi e spesso vengono rivisti. Per Melius c'è un potenziale di oltre $5 di utile per azione nel lungo periodo, con margini operativi sopra il 30%.</p>
+  </div>
+  <div class="grid g2">
+    <div class="card">
+      <h3>Argomenti dei rialzisti</h3>
+      <ul>
+        <li>Crescita dei ricavi molto rapida (×14 su base annua nel 1° semestre 2026).</li>
+        <li>Clienti aziendali che aumentano la spesa (NRR ~900%).</li>
+        <li>Un trimestre già in utile operativo (Q2 2026).</li>
+        <li>Unica azienda di modelli IA di frontiera quotata, in attesa dell'IPO di OpenAI, rinviata al 2027.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Argomenti dei ribassisti</h3>
+      <ul>
+        <li>Valutazione molto alta rispetto ai ricavi, superiore a quella di Microsoft e Alphabet.</li>
+        <li>Costi di calcolo in crescita più rapida dei ricavi nel Q3 e impegni per $518 mld.</li>
+        <li>Molte azioni sbloccate dai lock-up nei prossimi mesi.</li>
+        <li>Concorrenza di OpenAI, Google e dei modelli open, con possibili pressioni sui prezzi.</li>
+        <li>Rischi della tecnologia stessa, descritti per decine di pagine nel prospetto.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- SIMULATORE -->
+<section class="view" id="v-simulatore">
+  <div class="notice"><b>Solo un calcolatore.</b> Mostra cosa succede ai tuoi soldi in diversi scenari di prezzo, cambio e tasse. Non indica cosa conviene fare.</div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>Quanto investire rispetto al patrimonio</h3>
+      <div class="form">
+        <label class="f" for="pf-tot">Patrimonio investibile (€)<input id="pf-tot" type="number" min="0" step="100" value="20000"></label>
+        <label class="f" for="pf-pct">Quota su un singolo titolo: <span id="pf-pct-lab" class="mono">5%</span><input id="pf-pct" type="range" min="1" max="30" value="5"></label>
+      </div>
+      <div class="big-out" id="pf-out">—</div>
+      <p class="sub" id="pf-note"></p>
+      <div class="btns"><button type="button" id="pf-use">Usa questa cifra nel simulatore</button></div>
+    </div>
+
+    <div class="card">
+      <h3>Simula un acquisto</h3>
+      <div class="form">
+        <label class="f" for="s-cap">Capitale (€)<input id="s-cap" type="number" min="0" step="50" value="1000"></label>
+        <label class="f" for="s-buy">Prezzo di acquisto ($)<input id="s-buy" type="number" min="0" step="0.01"></label>
+        <label class="f" for="s-fx">Cambio EUR/USD all'acquisto<input id="s-fx" type="number" min="0.5" step="0.0001" value="1.1500"></label>
+        <label class="f" for="s-fx2">Cambio EUR/USD alla vendita<input id="s-fx2" type="number" min="0.5" step="0.0001" value="1.1500"></label>
+        <label class="f" for="s-fee">Commissione per operazione (€)<input id="s-fee" type="number" min="0" step="0.5" value="5"></label>
+        <label class="f" for="s-frac">Azioni frazionate<select id="s-frac"><option value="0">No, solo intere</option><option value="1">Sì</option></select></label>
+      </div>
+      <p class="src" id="fx-note">Il cambio di 1,15 è solo un esempio: inserisci quello del tuo broker, oppure collega Alpha Vantage per averlo aggiornato.</p>
+      <div class="grid g2">
+        <div class="kpi"><div class="lab">Azioni acquistate</div><div class="val" id="s-sh">—</div></div>
+        <div class="kpi"><div class="lab">Investito effettivo</div><div class="val" id="s-inv">—</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="head"><h3>Prezzo di vendita</h3><span class="mono" id="s-exit-lab">—</span></div>
+    <input id="s-exit" type="range" min="20" max="200" step="0.5" value="100" aria-label="Prezzo di vendita in dollari">
+    <div class="grid g4">
+      <div class="kpi"><div class="lab">Incasso</div><div class="val" id="s-pro">—</div></div>
+      <div class="kpi"><div class="lab">Risultato lordo</div><div class="val" id="s-gross">—</div></div>
+      <div class="kpi"><div class="lab">Tasse (26%)</div><div class="val" id="s-tax">—</div></div>
+      <div class="kpi"><div class="lab">Risultato netto</div><div class="val" id="s-net">—</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Scenari</h3>
+    <div class="scroll"><table id="t-scen"></table></div>
+    <p class="src">In Italia le plusvalenze sono tassate al 26%; le minusvalenze si possono compensare con plusvalenze future entro 4 anni. Con un conto in regime amministrato il broker fa da sostituto d'imposta. Il calcolo non considera bolli, spread del broker o spese di cambio.</p>
+  </div>
+
+  <div class="card">
+    <h3>Le mie operazioni su ANT</h3>
+    <p class="sub">Registra acquisti e vendite fatti con il tuo broker: l'app calcola il valore attuale e il risultato in euro. I dati restano su questo dispositivo.</p>
+    <form id="tr-form" class="form" novalidate>
+      <label class="f" for="tr-date">Data<input id="tr-date" type="date"></label>
+      <label class="f" for="tr-type">Tipo<select id="tr-type"><option value="buy">Acquisto</option><option value="sell">Vendita</option></select></label>
+      <label class="f" for="tr-q">Quantità<input id="tr-q" type="number" step="0.001" min="0" inputmode="decimal"></label>
+      <label class="f" for="tr-p">Prezzo ($)<input id="tr-p" type="number" step="0.01" min="0" inputmode="decimal"></label>
+      <label class="f" for="tr-fx">Cambio EUR/USD<input id="tr-fx" type="number" step="0.0001" min="0" value="1.1500" inputmode="decimal"></label>
+      <label class="f" for="tr-fee">Commissione (€)<input id="tr-fee" type="number" step="0.01" min="0" value="0" inputmode="decimal"></label>
+      <div class="btns" style="grid-column:1/-1"><button type="submit">Registra operazione</button></div>
+    </form>
+    <div class="msg" id="tr-msg" role="status"></div>
+    <div class="grid g4">
+      <div class="kpi"><div class="lab">Azioni detenute</div><div class="val" id="pf-qty">0</div></div>
+      <div class="kpi"><div class="lab">Costo medio per azione</div><div class="val" id="pf-avg">—</div></div>
+      <div class="kpi"><div class="lab">Valore attuale</div><div class="val" id="pf-val">—</div></div>
+      <div class="kpi"><div class="lab">Risultato non realizzato</div><div class="val" id="pf-unreal">—</div></div>
+      <div class="kpi"><div class="lab">Risultato realizzato</div><div class="val" id="pf-real">—</div></div>
+    </div>
+    <p class="src" id="pf-fxnote"></p>
+    <div class="scroll"><table id="t-trades"></table></div>
+  </div>
+</section>
+
+<!-- DIARIO -->
+<section class="view" id="v-diario">
+  <div class="card">
+    <h2>Aggiungi o correggi una seduta</h2>
+    <p class="lede">Usa questo modulo per una seduta che Alpha Vantage non ha ancora, o se non hai impostato la chiave. Quando arriva il dato automatico per la stessa data, prevale quello. Inserisci i dati di ogni giornata (li trovi sul tuo broker o su Nasdaq.com) e l'app aggiorna quotazione, grafici e simulatore. I dati restano solo su questo telefono. Se inserisci una data già presente, la sostituisci.</p>
+    <form id="d-form" class="form" novalidate>
+      <label class="f" for="d-date">Data<input id="d-date" type="date" required></label>
+      <label class="f" for="d-o">Apertura ($)<input id="d-o" type="number" step="0.01" min="0"></label>
+      <label class="f" for="d-h">Massimo ($)<input id="d-h" type="number" step="0.01" min="0"></label>
+      <label class="f" for="d-l">Minimo ($)<input id="d-l" type="number" step="0.01" min="0"></label>
+      <label class="f" for="d-c">Chiusura ($)<input id="d-c" type="number" step="0.01" min="0" required></label>
+      <label class="f" for="d-v">Volume (azioni)<input id="d-v" type="number" step="1" min="0"></label>
+      <label class="f" for="d-n" style="grid-column:1/-1">Nota della giornata<input id="d-n" type="text" maxlength="200" placeholder="Es. trimestrale, sblocco lock-up, notizia…" style="font-family:var(--font-body)"></label>
+      <div class="btns" style="grid-column:1/-1"><button type="submit">Salva seduta</button></div>
+    </form>
+    <div class="msg" id="d-msg" role="status"></div>
+  </div>
+
+  <div class="card">
+    <div class="head"><h3>Sedute registrate</h3></div>
+    <div class="scroll"><table id="t-diary"></table></div>
+  </div>
+
+  <div class="card">
+    <h3>Salva o sposta i tuoi dati</h3>
+    <p class="sub">Copia i dati per conservarli, oppure incolla qui sotto dei dati copiati in precedenza.</p>
+    <div class="btns"><button type="button" class="ghost" id="d-copy">Copia i dati</button><button type="button" class="ghost" id="d-import">Importa dal riquadro</button></div>
+    <textarea id="d-io" aria-label="Dati da importare o esportare"></textarea>
+    <div class="msg" id="d-io-msg" role="status"></div>
+  </div>
+</section>
+
+<!-- IMPOSTAZIONI -->
+<section class="view" id="v-impostazioni">
+  <div class="card">
+    <h2>Prezzo in diretta (Finnhub)</h2>
+    <p class="lede">Finnhub dà gratis il prezzo in tempo reale delle azioni USA, fino a 60 richieste al minuto. Alimenta il prezzo in alto, gli avvisi, le notizie e le barre in diretta per scalping e intraday.</p>
+    <ol class="steps">
+      <li>Registrati gratis su <a href="https://finnhub.io/register" target="_blank" rel="noopener noreferrer">finnhub.io/register</a>.</li>
+      <li>Nella dashboard copia la tua API key.</li>
+      <li>Incollala qui sotto e premi Salva e prova.</li>
+    </ol>
+    <div class="form">
+      <label class="f" for="fh-key" style="grid-column:1/-1">Chiave Finnhub<input id="fh-key" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Incolla qui la tua chiave"></label>
+      <label class="f" for="fh-every">Aggiorna il prezzo ogni<select id="fh-every"><option value="10">10 secondi</option><option value="15">15 secondi</option><option value="30">30 secondi</option><option value="60">1 minuto</option><option value="0">Mai, solo a mano</option></select></label>
+    </div>
+    <div class="btns"><button type="button" id="fh-save">Salva e prova</button><button type="button" class="ghost" id="fh-clear">Rimuovi chiave</button></div>
+    <div class="msg" id="fh-msg" role="status"></div>
+    <p class="src">Fuori dall'orario di Borsa il prezzo si aggiorna ogni 30 minuti. Le barre in diretta si costruiscono solo mentre l'app è aperta.</p>
+  </div>
+  <div class="card">
+    <h2>Storico e barre intraday (Alpha Vantage)</h2>
+    <p class="lede">Alpha Vantage è un servizio gratuito di dati di Borsa. Con la tua chiave l'app scarica prezzi, volumi, cambio euro/dollaro e notizie su ANT. La chiave resta solo su questo telefono.</p>
+    <ol class="steps">
+      <li>Apri <a href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener noreferrer">alphavantage.co/support/#api-key</a> e chiedi la chiave gratuita (bastano nome ed email).</li>
+      <li>Copia la chiave che compare sullo schermo.</li>
+      <li>Incollala qui sotto e premi Salva e aggiorna.</li>
+    </ol>
+    <div class="form">
+      <label class="f" for="av-key" style="grid-column:1/-1">Chiave API<input id="av-key" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Incolla qui la tua chiave"></label>
+    </div>
+    <div class="btns"><button type="button" id="av-save">Salva e aggiorna</button><button type="button" class="ghost" id="av-clear">Rimuovi chiave</button></div>
+    <div class="msg" id="av-msg" role="status"></div>
+  </div>
+  <div class="card">
+    <h3>Aggiornamento automatico</h3>
+    <label class="check" for="av-auto"><input type="checkbox" id="av-auto" checked> Aggiorna quando apri l'app, se i dati hanno più di 30 minuti</label>
+    <label class="f" for="av-every" style="max-width:320px">Durante la seduta USA (15:30–22:00 in Italia) aggiorna ogni<select id="av-every"><option value="0">Mai, solo a mano</option><option value="30">30 minuti</option><option value="60">60 minuti</option><option value="120">2 ore</option></select></label>
+    <div class="kpi"><div class="lab">Richieste usate oggi</div><div class="val" id="av-calls">0 di 25</div><div class="note">Il piano gratuito ne consente 25 al giorno. Ogni aggiornamento ne usa 2; cambio e notizie 1 ciascuno, una volta al giorno; ogni caricamento di barre intraday 1. L'aggiornamento periodico si ferma da solo a 22 richieste.</div></div>
+    <div class="btns"><button type="button" class="ghost" id="av-wipe">Cancella i dati scaricati</button></div>
+  </div>
+  <div class="card" id="ta-settings">
+    <h2>Indicatori tecnici</h2>
+    <p class="lede">Scegli il tuo stile di trading e premi Applica: l'app attiva gli indicatori più usati per quell'orizzonte con i parametri più diffusi. Poi puoi accendere o spegnere ogni indicatore e cambiarne i parametri.</p>
+    <div class="segs" id="ta-styles" role="group" aria-label="Stile di trading"></div>
+    <p class="sub" id="ta-style-desc"></p>
+    <div class="btns"><button type="button" id="ta-apply">Applica i parametri consigliati</button><button type="button" class="ghost" id="ta-all-off">Spegni tutti</button></div>
+    <div class="msg" id="ta-apply-msg" role="status"></div>
+    <p class="src" id="ta-custom"></p>
+    <div id="ta-ind-list"></div>
+    <p class="src">Long e short usano gli stessi indicatori: cambia solo come si leggono. Scegli la tua posizione nella scheda Analisi tecnica.</p>
+  </div>
+  <div class="card">
+    <h3>Avvisi di prezzo</h3>
+    <p class="sub">L'avviso viene controllato a ogni aggiornamento dei dati, finché l'app è aperta. Compare in alto e, se le attivi, come notifica.</p>
+    <div class="form">
+      <label class="f" for="al-dir">Avvisami quando il prezzo<select id="al-dir"><option value="up">sale sopra</option><option value="down">scende sotto</option></select></label>
+      <label class="f" for="al-price">Prezzo ($)<input id="al-price" type="number" step="0.01" min="0" inputmode="decimal"></label>
+    </div>
+    <div class="btns"><button type="button" id="al-add">Aggiungi avviso</button><button type="button" class="ghost" id="al-notif">Attiva notifiche</button></div>
+    <div class="msg" id="al-msg" role="status"></div>
+    <div class="scroll"><table id="t-alerts"></table></div>
+  </div>
+  <div class="card">
+    <h3>Installa sul telefono</h3>
+    <p>Su Android apri questa pagina con Chrome, tocca il menu ⋮ e scegli "Installa app" o "Aggiungi a schermata Home". L'icona ANT comparirà tra le tue app e si aprirà a schermo intero. Chiavi, impostazioni e dati restano sul telefono.</p>
+    <div class="btns"><button type="button" id="btn-install" hidden>Installa l'app</button></div>
+    <p class="sub" id="install-msg"></p>
+  </div>
+</section>
+
+</main>
+
+<footer class="wrap">
+  Fonti: prospetto S-1/424B4 di Anthropic come riportato da stampa finanziaria (Bloomberg, CNBC, Reuters, AP/NPR, Fox Business, TechRepublic, Motley Fool, 24/7 Wall St., Nasdaq, Schwab). Prezzo in tempo reale e notizie: Finnhub. Storico, barre intraday e cambio: Alpha Vantage. Grafico live: TradingView. Non è consulenza finanziaria.
+</footer>
+
+<script src="chart.umd.js"></script>
+<script>
+(function(){
+"use strict";
+var IPO = 83;
+var UPDATED = "2026-11-20"; // data dell'ultima seduta aggiornata in automatico
+var SHARES_OUT = 13219642276; // azioni dopo l'offerta (424B4), non diluite
+var BASE_DAYS = [
+  {d:"2026-11-19", o:111.50, h:115.10, l:92.72, c:97.17, v:847580693, n:"Debutto al Nasdaq. Apertura +34%, chiusura +17% sul prezzo IPO.", base:true},
+  {d:"2026-11-20", o:87.90, h:null, l:83.05, c:88.30, v:null, n:"Vendite sull'IA. Minimo a 5 centesimi dal prezzo IPO, poi rimbalzo del 6%.", base:true, approxO:true}
+];
+var NEWS = [
+  {d:"20/11/2026", t:"Anthropic sfiora il prezzo IPO nel secondo giorno e chiude a $88,30", s:"24/7 Wall St.", u:"https://247wallst.com/investing/2026/11/20/anthropic-stock-came-within-5-cents-of-its-83-ipo-price-on-day-2-then-bounced-6-to-close-at-88-30-facebook-closed-its-day-2-10-below-its-ipo-price/"},
+  {d:"20/11/2026", t:"Il titolo scende con il calo generale dei titoli IA", s:"Bloomberg", u:"https://www.bloomberg.com/news/articles/2026-11-20/anthropic-shares-drop-post-market-on-apple-s-ai-agent-plans"},
+  {d:"20/11/2026", t:"Perché Anthropic scende: costi di calcolo e margini", s:"The Motley Fool", u:"https://www.fool.com/investing/2026/11/20/why-anthropic-stock-is-falling-today/"},
+  {d:"19/11/2026", t:"Debutto record al Nasdaq: apertura a $111,50", s:"Fox Business", u:"https://foxbusiness.com/markets/anthropic-begins-trading-nasdaq-record-breaking-ipo"},
+  {d:"19/11/2026", t:"Investitori a caccia di azioni nell'IPO più grande della storia", s:"NPR / St. Louis Public Radio", u:"https://www.stlpr.org/npr/2026-11-19/investors-scramble-for-a-piece-of-ai-giant-anthropic-in-blockbuster-ipo"},
+  {d:"19/11/2026", t:"Wall Street avvia la copertura con giudizi positivi, obiettivi fino a $155", s:"FourWeekMBA", u:"https://fourweekmba.com/ai-wall-street-starts-anthropic-at-buy-with-targets-up-to-155/"},
+  {d:"10/11/2026", t:"Fino a 1,6 miliardi di azioni sbloccate entro 76 giorni", s:"FourWeekMBA", u:"https://fourweekmba.com/ai-up-to-1-6b-anthropic-shares-unlock-within-76-days-of-ipo/"}
+];
+var TARGETS = [
+  {f:"Melius Research", r:"Buy", t:155},
+  {f:"Needham", r:"Buy", t:150},
+  {f:"Wolfe Research", r:"Positivo", t:135},
+  {f:"Citizens", r:"Positivo", t:125}
+];
+var EVENTS = [
+  {d:"2026-11-18", t:"Prezzo IPO fissato a $83", x:"Sopra la forchetta $70–78."},
+  {d:"2026-11-19", t:"Primo giorno di scambi", x:"Già vendibili fino a 316 mln di azioni di dirigenti e dipendenti (max 10% delle loro azioni).", risk:true},
+  {d:"2026-11-23", t:"Riapertura dei mercati", x:"Debutto riportato degli ETF a leva 2x Defiance su ANT (ANTC, ANTQ)."},
+  {d:"2026-11-30", t:"Fine del silenzio per le banche collocatrici", x:"Dopo 10 giorni le 22 banche dell'offerta possono pubblicare ricerche e prezzi obiettivo.", est:true},
+  {d:"2026-12-11", t:"Possibile ingresso nel Russell 1000", x:"Dopo la chiusura, se confermato dal gestore dell'indice. Gli acquisti dei fondi indicizzati possono muovere il prezzo.", est:true},
+  {d:"2026-12-14", t:"Prima tappa di sblocco del lock-up", x:"Poco meno di 4 settimane dopo il prospetto del 18/11. La data esatta è nel 424B4.", est:true, risk:true},
+  {d:"2027-02-02", t:"Circa il 76° giorno: fino a 1,6 mld di azioni sbloccate", x:"Quasi il doppio delle azioni offerte in IPO.", est:true, risk:true},
+  {d:"2027-02-15", t:"Primi risultati da società quotata", x:"Conti del 2026 attesi a inizio 2027; alcune tappe di lock-up seguono la pubblicazione dei risultati.", est:true},
+  {d:"2027-05-17", t:"180 giorni o risultati Q1 2027: possono vendere i co-fondatori", x:"Fino al 29% delle loro azioni, alla prima delle due date.", est:true, risk:true}
+];
+
+/* ---------- utilità ---------- */
+var fmtUSD = function(v,d){ if(v==null||isNaN(v)) return "n.d."; return "$"+v.toLocaleString("it-IT",{minimumFractionDigits:d==null?2:d,maximumFractionDigits:d==null?2:d}); };
+var fmtEUR = function(v){ if(v==null||isNaN(v)) return "—"; return v.toLocaleString("it-IT",{style:"currency",currency:"EUR"}); };
+var fmtPct = function(v){ if(v==null||isNaN(v)) return "—"; return (v>0?"+":"")+v.toLocaleString("it-IT",{minimumFractionDigits:1,maximumFractionDigits:1})+"%"; };
+var fmtInt = function(v){ if(v==null||isNaN(v)) return "n.d."; return Math.round(v).toLocaleString("it-IT"); };
+var fmtDate = function(s){ var p=s.split("-"); return p[2]+"/"+p[1]+"/"+p[0]; };
+var fmtDateShort = function(s){ var m=["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"]; var p=s.split("-"); return parseInt(p[2],10)+" "+m[parseInt(p[1],10)-1]; };
+function el(tag, attrs, text){ var e=document.createElement(tag); if(attrs){ for(var k in attrs){ if(k==="class") e.className=attrs[k]; else e.setAttribute(k,attrs[k]); } } if(text!=null) e.textContent=text; return e; }
+function css(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function cls(v){ return v>0?"up-t":(v<0?"down-t":""); }
+
+/* ---------- archivio locale ---------- */
+var KEY="ant-diario-v1";
+function loadUser(){ try{ var r=JSON.parse(localStorage.getItem(KEY)||"[]"); return Array.isArray(r)?r.filter(validRow):[]; }catch(e){ return []; } }
+function saveUser(rows){ try{ localStorage.setItem(KEY, JSON.stringify(rows)); return true; }catch(e){ return false; } }
+var memUser = loadUser();
+function validRow(r){ return r && typeof r.d==="string" && /^\d{4}-\d{2}-\d{2}$/.test(r.d) && typeof r.c==="number" && isFinite(r.c) && r.c>0; }
+function allDays(){
+  var map={};
+  BASE_DAYS.forEach(function(r){ map[r.d]=Object.assign({},r); });
+  memUser.forEach(function(r){ map[r.d]=Object.assign({},r,{user:true}); });
+  (apiCache.days||[]).forEach(function(r){ var p=map[r.d]||{}; map[r.d]=Object.assign({},r,{n:p.n||"",base:!!p.base,user:false,approxO:false,api:true}); });
+  if(typeof live!=="undefined"&&live&&live.c>0){ var ld=etKey(live.t).slice(0,10), lp=map[ld]||{}; map[ld]=Object.assign({},lp,{d:ld,o:live.o>0?live.o:lp.o,h:live.h>0?live.h:lp.h,l:live.l>0?live.l:lp.l,c:live.c,v:nn(lp.v)?lp.v:null,prev:live.pc>0?live.pc:lp.prev,n:lp.n||"",base:!!lp.base,user:false,approxO:false,api:true,live:true,fh:true}); }
+  return Object.keys(map).sort().map(function(k){ return map[k]; });
+}
+
+/* ---------- quotazione in testa ---------- */
+function renderQuote(days){
+  var last=days[days.length-1], prev=(last.prev&&last.prev>0)?last.prev:(days.length>1?days[days.length-2].c:IPO);
+  var ch=last.c-prev, pct=ch/prev*100, vsIpo=(last.c-IPO)/IPO*100;
+  document.getElementById("last-price").textContent=fmtUSD(last.c);
+  var dl=document.getElementById("last-delta");
+  dl.textContent=(ch>=0?"+":"−")+fmtUSD(Math.abs(ch)).replace("$","$")+" ("+fmtPct(pct)+")";
+  dl.className="delta "+cls(ch);
+  var vi=document.getElementById("vs-ipo");
+  vi.textContent=fmtPct(vsIpo)+" sul prezzo IPO";
+  vi.className="chip "+(vsIpo>=0?"up":"down");
+  var inCorso=last.live&&last.d===todayNY()&&isMarketOpen();
+  var srcT=last.fh?" · Finnhub, "+new Date(live.at).toLocaleTimeString("it-IT"):(last.api?" · Alpha Vantage":(last.user?" · dato inserito da te":" · dato precaricato"));
+  document.getElementById("asof").textContent=(inCorso?(last.fh?"In diretta · seduta del "+fmtDate(last.d):"Seduta in corso del "+fmtDate(last.d)+" · ritardo fino a 15 min"):"Chiusura del "+fmtDate(last.d))+" · USD"+srcT;
+  // stato mercato (ora di New York)
+  var st=document.getElementById("mkt-status");
+  try{
+    var ny=new Date(new Date().toLocaleString("en-US",{timeZone:"America/New_York"}));
+    var dow=ny.getDay(), mins=ny.getHours()*60+ny.getMinutes();
+    var open=dow>=1&&dow<=5&&mins>=570&&mins<960;
+    st.textContent=open?"Borsa USA aperta ora":"Borsa USA chiusa ora";
+    st.className="chip "+(open?"up":"");
+  }catch(e){ st.textContent="Borsa USA: 15:30–22:00 ora italiana"; }
+}
+
+/* ---------- panoramica ---------- */
+function renderKPIs(days){
+  var last=days[days.length-1];
+  var hi=Math.max.apply(null,days.map(function(r){return r.h||r.c;}));
+  var lo=Math.min.apply(null,days.map(function(r){return r.l||r.c;}));
+  var cap=last.c*SHARES_OUT/1e9;
+  var box=document.getElementById("kpis"); box.textContent="";
+  [
+    {l:"Capitalizzazione", v:"$"+Math.round(cap).toLocaleString("it-IT")+" mld", n:"azioni in circolazione dopo l'IPO; diluita è più alta"},
+    {l:"Massimo dalla quotazione", v:fmtUSD(hi), n:fmtPct((last.c-hi)/hi*100)+" dall'ultima chiusura"},
+    {l:"Minimo dalla quotazione", v:fmtUSD(lo), n:fmtPct((last.c-lo)/lo*100)+" dall'ultima chiusura"},
+    {l:"Sedute registrate", v:String(days.length), n:"dal 19 novembre 2026"}
+  ].forEach(function(k){
+    var c=el("div",{class:"card kpi"});
+    c.appendChild(el("div",{class:"lab"},k.l)); c.appendChild(el("div",{class:"val"},k.v)); c.appendChild(el("div",{class:"note"},k.n));
+    box.appendChild(c);
+  });
+  var nv=document.getElementById("news"); nv.textContent="";
+  NEWS.forEach(function(n){
+    var a=el("a",{href:n.u,target:"_blank",rel:"noopener noreferrer"});
+    a.appendChild(el("span",{class:"d"},n.d));
+    var b=el("span"); b.appendChild(el("div",{class:"t"},n.t)); b.appendChild(el("div",{class:"s"},n.s));
+    a.appendChild(b); nv.appendChild(a);
+  });
+  renderLiveNews();
+}
+
+function dayTable(tableId, days, full){
+  var t=document.getElementById(tableId); t.textContent="";
+  var thead=el("thead"), tr=el("tr");
+  var cols=full?["Data","Apertura","Massimo","Minimo","Chiusura","Var. %","Volume","Nota"]:["Data","Apertura","Chiusura","Var. %","Volume"];
+  cols.forEach(function(c,i){ tr.appendChild(el("th",{class:(i>0&&i<(full?7:5))?"r":""},c)); });
+  thead.appendChild(tr); t.appendChild(thead);
+  var tb=el("tbody");
+  days.forEach(function(r,i){
+    var prev=i>0?days[i-1].c:IPO, pct=(r.c-prev)/prev*100;
+    var row=el("tr");
+    row.appendChild(el("td",{class:"num"},fmtDateShort(r.d)+(r.user?" ✎":"")));
+    row.appendChild(el("td",{class:"num r"},fmtUSD(r.o)+(r.approxO?"*":"")));
+    if(full){ row.appendChild(el("td",{class:"num r"},fmtUSD(r.h))); row.appendChild(el("td",{class:"num r"},fmtUSD(r.l))); }
+    row.appendChild(el("td",{class:"num r"},fmtUSD(r.c)));
+    row.appendChild(el("td",{class:"num r "+cls(pct)},fmtPct(pct)));
+    row.appendChild(el("td",{class:"num r"},r.v?(r.v/1e6).toLocaleString("it-IT",{maximumFractionDigits:1})+" mln":"n.d."));
+    if(full) row.appendChild(el("td",null,r.n||""));
+    tb.appendChild(row);
+  });
+  t.appendChild(tb);
+}
+
+/* ---------- grafici ---------- */
+var charts={};
+function kill(id){ if(charts[id]){ charts[id].destroy(); delete charts[id]; } }
+function baseOpts(){
+  var ink=css("--muted"), line=css("--line");
+  return {
+    responsive:true, maintainAspectRatio:false, animation:false,
+    plugins:{legend:{display:false}, tooltip:{backgroundColor:css("--surface"), titleColor:css("--ink"), bodyColor:css("--ink"), borderColor:line, borderWidth:1, titleFont:{family:"IBM Plex Sans"}, bodyFont:{family:"IBM Plex Mono"}}},
+    scales:{
+      x:{grid:{color:line, drawTicks:false}, ticks:{color:ink, font:{family:"IBM Plex Sans", size:11}}, border:{color:line}},
+      y:{grid:{color:line}, ticks:{color:ink, font:{family:"IBM Plex Mono", size:11}}, border:{display:false}}
+    }
+  };
+}
+function renderCharts(days){
+  if(typeof Chart==="undefined"){ document.querySelectorAll(".chart-box").forEach(function(b){ b.textContent="Il grafico non si è caricato: ricarica la pagina."; b.style.color=css("--muted"); }); return; }
+  var up=css("--up"), down=css("--down"), acc=css("--accent"), muted=css("--muted");
+  /* prezzi */
+  kill("price");
+  var labels=days.map(function(r){return fmtDateShort(r.d);});
+  var colors=days.map(function(r,i){ var o=r.o!=null?r.o:(i>0?days[i-1].c:IPO); return r.c>=o?up:down; });
+  var o1=baseOpts();
+  var allVals=[IPO]; days.forEach(function(r){ allVals.push(r.c); if(r.h) allVals.push(r.h); if(r.l) allVals.push(r.l); if(r.o) allVals.push(r.o); });
+  o1.scales.y.suggestedMin=Math.floor(Math.min.apply(null,allVals)*0.95);
+  o1.scales.y.suggestedMax=Math.ceil(Math.max.apply(null,allVals)*1.03);
+  o1.scales.y.ticks.callback=function(v){return "$"+v;};
+  o1.scales.x.stacked=true;
+  o1.plugins.tooltip.callbacks={
+    title:function(it){ return fmtDate(days[it[0].dataIndex].d); },
+    label:function(ctx){
+      if(ctx.datasetIndex!==1) return null;
+      var r=days[ctx.dataIndex];
+      return ["Apertura "+fmtUSD(r.o)+(r.approxO?" (circa)":""),"Massimo "+fmtUSD(r.h),"Minimo "+fmtUSD(r.l),"Chiusura "+fmtUSD(r.c)];
+    }
+  };
+  o1.plugins.tooltip.filter=function(it){ return it.datasetIndex===1; };
+  charts.price=new Chart(document.getElementById("c-price"),{
+    data:{labels:labels, datasets:[
+      {type:"bar", data:days.map(function(r){ var o=r.o!=null?r.o:r.c; return [r.l!=null?r.l:Math.min(o,r.c), r.h!=null?r.h:Math.max(o,r.c)]; }), backgroundColor:colors, barThickness:2, grouped:false, order:2},
+      {type:"bar", data:days.map(function(r){ var o=r.o!=null?r.o:r.c; return o===r.c?[o-0.15,o+0.15]:[o,r.c]; }), backgroundColor:colors, maxBarThickness:34, grouped:false, order:1},
+      {type:"line", data:days.map(function(){return IPO;}), borderColor:acc, borderDash:[5,4], borderWidth:1.5, pointRadius:0, order:0},
+      {type:"line", data:days.map(function(r){return r.c;}), borderColor:muted, borderWidth:1, pointRadius:3, pointBackgroundColor:muted, order:0}
+    ]},
+    options:o1
+  });
+  /* intraday */
+  kill("intra");
+  var pts=[["IPO","Prezzo IPO",83],["11:50","Primo scambio",111.50],["~12:00","Massimo",115.10],["13:20","Pomeriggio",93.13],["16:00","Chiusura",97.17],["16:05","Dopo chiusura",95.96]];
+  var o2=baseOpts();
+  o2.scales.y.ticks.callback=function(v){return "$"+v;};
+  o2.scales.y.suggestedMin=80; o2.scales.y.suggestedMax=118;
+  o2.plugins.tooltip.callbacks={ title:function(it){ return pts[it[0].dataIndex][0]+" · "+pts[it[0].dataIndex][1]; }, label:function(ctx){ return fmtUSD(ctx.parsed.y); } };
+  charts.intra=new Chart(document.getElementById("c-intra"),{
+    type:"line",
+    data:{labels:pts.map(function(p){return p[0];}), datasets:[{data:pts.map(function(p){return p[2];}), borderColor:acc, backgroundColor:css("--accent-soft"), fill:true, tension:0.25, pointRadius:pts.map(function(p,i){return i===pts.length-2?5:3;}), pointBackgroundColor:acc}]},
+    options:o2
+  });
+  /* volumi */
+  kill("vol");
+  var o3=baseOpts();
+  o3.scales.y.ticks.callback=function(v){return v+" mln";};
+  o3.scales.y.beginAtZero=true;
+  o3.plugins.tooltip.callbacks={ title:function(it){ return fmtDate(days[it[0].dataIndex].d); }, label:function(ctx){ var v=days[ctx.dataIndex].v; return v?fmtInt(v)+" azioni":"non disponibile"; } };
+  charts.vol=new Chart(document.getElementById("c-vol"),{
+    type:"bar",
+    data:{labels:labels, datasets:[{data:days.map(function(r){return r.v?r.v/1e6:null;}), backgroundColor:colors, maxBarThickness:40}]},
+    options:o3
+  });
+  var missing=days.filter(function(r){return !r.v;}).map(function(r){return fmtDateShort(r.d);});
+  var tot=days.reduce(function(s,r){return s+(r.v||0);},0);
+  document.getElementById("vol-note").textContent="Totale registrato: "+fmtInt(tot)+" azioni, pari al "+(tot/980e6*100).toLocaleString("it-IT",{maximumFractionDigits:0})+"% delle azioni collocate in IPO."+(missing.length?" Volume non disponibile per: "+missing.join(", ")+". Puoi aggiungerlo dal Diario.":"");
+  document.getElementById("d1-value").textContent="~$"+Math.round(847580693*101.2/1e9)+" mld";
+}
+
+function renderStaticCharts(){
+  if(typeof Chart==="undefined") return;
+  var acc=css("--accent"), up=css("--up"), down=css("--down"), muted=css("--muted");
+  /* valutazioni */
+  kill("val");
+  var o=baseOpts(); o.scales.y.ticks.callback=function(v){return "$"+v.toLocaleString("it-IT");}; o.scales.y.beginAtZero=true;
+  o.plugins.tooltip.callbacks={ label:function(c){ return "$"+c.parsed.y.toLocaleString("it-IT")+" mld"; } };
+  charts.val=new Chart(document.getElementById("c-val"),{type:"bar",data:{labels:["Serie G (feb)","Serie H (mag)","IPO (nov)"],datasets:[{data:[380,965,1500],backgroundColor:[muted,muted,acc],maxBarThickness:56}]},options:o});
+  /* IPO record */
+  kill("ipos");
+  var o2=baseOpts(); o2.indexAxis="y"; o2.scales.x.ticks.callback=function(v){return "$"+v;}; o2.scales.x.beginAtZero=true;
+  o2.plugins.tooltip.callbacks={ label:function(c){ return "$"+c.parsed.x.toLocaleString("it-IT")+" mld"; } };
+  charts.ipos=new Chart(document.getElementById("c-ipos"),{type:"bar",data:{labels:["Anthropic 2026","SpaceX 2026"],datasets:[{data:[81.3,75],backgroundColor:[acc,muted],maxBarThickness:34}]},options:o2});
+  /* conti */
+  kill("fin");
+  var o3=baseOpts(); o3.scales.y.ticks.callback=function(v){return "$"+v+" mld";};
+  var opv=[-1.67,0.97,null];
+  o3.plugins.tooltip.callbacks={ label:function(c){ if(c.parsed.y==null) return "Risultato operativo: perdita, importo non disponibile"; return (c.datasetIndex===0?"Ricavi ":"Risultato operativo ")+"$"+c.parsed.y.toLocaleString("it-IT",{minimumFractionDigits:2})+" mld"+(c.datasetIndex===0&&c.dataIndex===2?" (stima)":""); } };
+  charts.fin=new Chart(document.getElementById("c-fin"),{type:"bar",data:{labels:["Q1 2026","Q2 2026","Q3 2026 (stima)"],datasets:[
+    {data:[4.69,11.60,17.05],backgroundColor:[acc,acc,css("--accent-soft")],borderColor:acc,borderWidth:[0,0,1.5],maxBarThickness:60},
+    {data:opv,backgroundColor:opv.map(function(v){return v==null?muted:(v>=0?up:down);}),maxBarThickness:60}
+  ]},options:o3});
+}
+
+/* ---------- analisti ---------- */
+function renderTargets(last){
+  var t=document.getElementById("t-targets"); t.textContent="";
+  var h=el("thead"), tr=el("tr");
+  ["Società","Giudizio","Obiettivo","Vs prezzo IPO","Vs ultima chiusura"].forEach(function(c,i){ tr.appendChild(el("th",{class:i>1?"r":""},c)); });
+  h.appendChild(tr); t.appendChild(h);
+  var tb=el("tbody");
+  TARGETS.forEach(function(x){
+    var r=el("tr");
+    r.appendChild(el("td",null,x.f)); r.appendChild(el("td",null,x.r));
+    r.appendChild(el("td",{class:"num r"},fmtUSD(x.t,0)));
+    r.appendChild(el("td",{class:"num r"},fmtPct((x.t-IPO)/IPO*100)));
+    var p=(x.t-last.c)/last.c*100; r.appendChild(el("td",{class:"num r "+cls(p)},fmtPct(p)));
+    tb.appendChild(r);
+  });
+  var avg=TARGETS.reduce(function(s,x){return s+x.t;},0)/TARGETS.length;
+  var r2=el("tr"); r2.appendChild(el("td",null,"Media")); r2.appendChild(el("td",null,"")); r2.appendChild(el("td",{class:"num r"},fmtUSD(avg)));
+  r2.appendChild(el("td",{class:"num r"},fmtPct((avg-IPO)/IPO*100))); r2.appendChild(el("td",{class:"num r"},fmtPct((avg-last.c)/last.c*100)));
+  r2.style.fontWeight="600"; tb.appendChild(r2); t.appendChild(tb);
+  if(typeof Chart==="undefined") return;
+  kill("targets");
+  var o=baseOpts(); o.indexAxis="y"; o.scales.x.ticks.callback=function(v){return "$"+v;}; o.scales.x.min=0; o.scales.x.suggestedMax=170;
+  o.plugins.tooltip.callbacks={ label:function(c){ return fmtUSD(c.parsed.x); } };
+  var labs=TARGETS.map(function(x){return x.f;}).concat(["Ultima chiusura","Prezzo IPO"]);
+  var vals=TARGETS.map(function(x){return x.t;}).concat([last.c,IPO]);
+  var acc=css("--accent"), muted=css("--muted");
+  charts.targets=new Chart(document.getElementById("c-targets"),{type:"bar",data:{labels:labs,datasets:[{data:vals,backgroundColor:vals.map(function(v,i){return i>=TARGETS.length?muted:acc;}),maxBarThickness:22}]},options:o});
+}
+
+/* ---------- calendario ---------- */
+function renderEvents(){
+  var box=document.getElementById("events"); box.textContent="";
+  var today=new Date(); today.setHours(0,0,0,0);
+  document.getElementById("today-lab").textContent="Oggi: "+today.toLocaleDateString("it-IT",{day:"numeric",month:"long",year:"numeric"});
+  EVENTS.forEach(function(e){
+    var d=new Date(e.d+"T00:00:00"), diff=Math.round((d-today)/86400000);
+    var row=el("div",{class:"ev"+(e.risk?" risk":"")+(diff<0?" past":"")});
+    var left=el("div",{style:"display:flex;gap:12px;align-items:stretch"});
+    left.appendChild(el("span",{class:"stripe"}));
+    left.appendChild(el("span",{class:"date"},(e.est?"~":"")+fmtDate(e.d)));
+    row.appendChild(left);
+    var body=el("div",{class:"ev-body"}); body.appendChild(el("b",null,e.t)); body.appendChild(el("span",{class:"sub"},e.x));
+    row.appendChild(body);
+    var chip=diff<0?el("span",{class:"chip"},"passato"):(diff===0?el("span",{class:"chip acc"},"oggi"):el("span",{class:"chip "+(e.risk?"down":"acc")},"tra "+diff+" g"+(e.est?" · stima":"")));
+    row.appendChild(chip);
+    box.appendChild(row);
+  });
+}
+
+/* ---------- simulatore ---------- */
+function num(id){ var v=parseFloat(document.getElementById(id).value); return isFinite(v)?v:0; }
+function sim(){
+  var cap=num("s-cap"), P=num("s-buy"), fx=num("s-fx"), fx2=num("s-fx2"), fee=num("s-fee"), frac=document.getElementById("s-frac").value==="1";
+  var usd=Math.max(0,(cap-fee))*fx;
+  var sh=P>0?(frac?usd/P:Math.floor(usd/P)):0;
+  var inv=sh>0?sh*P/fx+fee:0;
+  document.getElementById("s-sh").textContent=frac?sh.toLocaleString("it-IT",{maximumFractionDigits:3}):String(sh);
+  document.getElementById("s-inv").textContent=fmtEUR(inv);
+  function outcome(X){ var pro=sh>0?sh*X/fx2-fee:0; var g=pro-inv; var tax=g>0?g*0.26:0; return {pro:pro,g:g,tax:tax,net:g-tax}; }
+  var X=parseFloat(document.getElementById("s-exit").value);
+  document.getElementById("s-exit-lab").textContent=fmtUSD(X)+" ("+fmtPct(P>0?(X-P)/P*100:0)+")";
+  var o=outcome(X);
+  document.getElementById("s-pro").textContent=fmtEUR(o.pro);
+  var g=document.getElementById("s-gross"); g.textContent=fmtEUR(o.g); g.className="val "+cls(o.g);
+  document.getElementById("s-tax").textContent=fmtEUR(o.tax);
+  var n=document.getElementById("s-net"); n.textContent=fmtEUR(o.net); n.className="val "+cls(o.net);
+  var scen=[["Dimezzamento (−50%)",P*0.5],["Calo del 30%",P*0.7],["Ritorno al prezzo IPO",IPO],["Massimo del debutto",115.10],["Obiettivo più basso (Citizens)",125],["Obiettivo più alto (Melius)",155]];
+  var t=document.getElementById("t-scen"); t.textContent="";
+  var h=el("thead"), tr=el("tr"); ["Scenario","Prezzo","Variazione","Risultato netto (€)"].forEach(function(c,i){ tr.appendChild(el("th",{class:i?"r":""},c)); }); h.appendChild(tr); t.appendChild(h);
+  var tb=el("tbody");
+  scen.forEach(function(s){ var oo=outcome(s[1]); var r=el("tr"); r.appendChild(el("td",null,s[0])); r.appendChild(el("td",{class:"num r"},fmtUSD(s[1]))); r.appendChild(el("td",{class:"num r"},fmtPct(P>0?(s[1]-P)/P*100:0))); r.appendChild(el("td",{class:"num r "+cls(oo.net)},fmtEUR(oo.net))); tb.appendChild(r); });
+  t.appendChild(tb);
+}
+function pf(){
+  var tot=num("pf-tot"), pct=num("pf-pct");
+  document.getElementById("pf-pct-lab").textContent=pct+"%";
+  var amt=tot*pct/100;
+  document.getElementById("pf-out").textContent=fmtEUR(amt);
+  var note=pct<=5?"Una quota contenuta: un crollo del 50% del titolo costerebbe "+fmtEUR(amt/2)+", cioè il "+(pct/2)+"% del patrimonio.":(pct<=10?"Quota rilevante per un singolo titolo appena quotato: un calo del 50% costerebbe il "+(pct/2)+"% del patrimonio.":"Quota alta per un singolo titolo molto volatile: un calo del 50% costerebbe il "+(pct/2)+"% del patrimonio.");
+  document.getElementById("pf-note").textContent=note;
+  return amt;
+}
+
+/* ---------- diario ---------- */
+function renderDiary(){
+  var t=document.getElementById("t-diary"); t.textContent="";
+  var days=allDays();
+  var h=el("thead"), tr=el("tr"); ["Data","Chiusura","Volume","Origine",""].forEach(function(c,i){ tr.appendChild(el("th",{class:(i===1||i===2)?"r":""},c)); }); h.appendChild(tr); t.appendChild(h);
+  var tb=el("tbody");
+  days.slice().reverse().forEach(function(r){
+    var row=el("tr");
+    row.appendChild(el("td",{class:"num"},fmtDate(r.d)));
+    row.appendChild(el("td",{class:"num r"},fmtUSD(r.c)));
+    row.appendChild(el("td",{class:"num r"},r.v?fmtInt(r.v):"n.d."));
+    row.appendChild(el("td",null,r.api?"Alpha Vantage":(r.user?"Inserito da te":"Precaricato")));
+    var td=el("td",{class:"r"});
+    if(r.user){ var b=el("button",{type:"button",class:"del"},r.base?"Ripristina":"Elimina"); b.addEventListener("click",function(){ memUser=memUser.filter(function(x){return x.d!==r.d;}); saveUser(memUser); refresh(); }); td.appendChild(b); }
+    row.appendChild(td); tb.appendChild(row);
+  });
+  t.appendChild(tb);
+}
+function optNum(id){ var s=document.getElementById(id).value; if(s==="") return null; var v=parseFloat(s); return isFinite(v)&&v>=0?v:null; }
+document.getElementById("d-form").addEventListener("submit",function(ev){
+  ev.preventDefault();
+  var msg=document.getElementById("d-msg");
+  var d=document.getElementById("d-date").value, c=optNum("d-c");
+  if(!d){ msg.textContent="Inserisci la data della seduta."; msg.className="msg down-t"; return; }
+  if(!c){ msg.textContent="Inserisci almeno il prezzo di chiusura."; msg.className="msg down-t"; return; }
+  var r={d:d,o:optNum("d-o"),h:optNum("d-h"),l:optNum("d-l"),c:c,v:optNum("d-v"),n:document.getElementById("d-n").value.trim()};
+  if(r.h!=null&&r.l!=null&&r.h<r.l){ msg.textContent="Il massimo non può essere inferiore al minimo."; msg.className="msg down-t"; return; }
+  var base=BASE_DAYS.some(function(x){return x.d===d;}); if(base) r.base=true;
+  memUser=memUser.filter(function(x){return x.d!==d;}); memUser.push(r);
+  var ok=saveUser(memUser);
+  msg.textContent="Seduta del "+fmtDate(d)+" salvata"+(ok?".":" solo per questa visita: il browser non permette di conservarla.");
+  msg.className="msg up-t";
+  this.reset(); refresh();
+});
+document.getElementById("d-copy").addEventListener("click",function(){
+  var io=document.getElementById("d-io"), m=document.getElementById("d-io-msg");
+  var txt=JSON.stringify(memUser); io.value=txt;
+  if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(function(){ m.textContent="Dati copiati negli appunti."; },function(){ m.textContent="Copia non consentita: seleziona il testo nel riquadro e copialo a mano."; }); }
+  else m.textContent="Seleziona il testo nel riquadro e copialo a mano.";
+});
+document.getElementById("d-import").addEventListener("click",function(){
+  var m=document.getElementById("d-io-msg");
+  try{
+    var arr=JSON.parse(document.getElementById("d-io").value);
+    if(!Array.isArray(arr)) throw 0;
+    var good=arr.filter(validRow);
+    good.forEach(function(r){ memUser=memUser.filter(function(x){return x.d!==r.d;}); memUser.push(r); });
+    saveUser(memUser); m.textContent="Importate "+good.length+" sedute."; m.className="msg up-t"; refresh();
+  }catch(e){ m.textContent="Il testo non contiene dati validi. Incolla i dati copiati con il pulsante Copia."; m.className="msg down-t"; }
+});
+
+/* ---------- Alpha Vantage ---------- */
+var AV_URL="https://www.alphavantage.co/query";
+var SYMBOL="ANT";
+var LS={key:"ant-av-key",cache:"ant-av-cache-v1",calls:"ant-av-calls",auto:"ant-av-auto"};
+function lsGet(k,d){ try{ var v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); return true; }catch(e){ return false; } }
+var apiCache=lsGet(LS.cache,null)||{};
+if(!Array.isArray(apiCache.days)) apiCache.days=[];
+apiCache.days=apiCache.days.filter(validRow);
+var memKey=lsGet(LS.key,"")||"";
+function todayNY(){ try{ return new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"}); }catch(e){ return new Date().toISOString().slice(0,10); } }
+function isMarketOpen(){ try{ var ny=new Date(new Date().toLocaleString("en-US",{timeZone:"America/New_York"})); var dow=ny.getDay(), m=ny.getHours()*60+ny.getMinutes(); return dow>=1&&dow<=5&&m>=570&&m<960; }catch(e){ return false; } }
+function parseNum(x){ var v=parseFloat(x); return isFinite(v)?v:null; }
+function callsToday(){ var c=lsGet(LS.calls,null); return (c&&c.d===todayNY())?c.n:0; }
+function renderCalls(){ var e=document.getElementById("av-calls"); if(e) e.textContent=callsToday()+" di 25"; }
+function countCall(){ lsSet(LS.calls,{d:todayNY(),n:callsToday()+1}); renderCalls(); }
+function fmtTime(ts){ return new Date(ts).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}); }
+function fmtWhen(ts){ var d=new Date(ts); return (d.toDateString()===new Date().toDateString()?"oggi":d.toLocaleDateString("it-IT",{day:"numeric",month:"short"}))+" alle "+fmtTime(ts); }
+
+function avCall(params){
+  if(!memKey) return Promise.reject({code:"nokey"});
+  var qs=new URLSearchParams(Object.assign({},params,{apikey:memKey})).toString();
+  return fetch(AV_URL+"?"+qs,{cache:"no-store"}).catch(function(){ throw {code:"net"}; }).then(function(r){
+    countCall();
+    if(!r.ok) throw {code:"http",msg:"HTTP "+r.status};
+    return r.json().catch(function(){ throw {code:"format",msg:"risposta non leggibile"}; });
+  }).then(function(j){
+    if(j&&j["Error Message"]) throw {code:"error",msg:String(j["Error Message"])};
+    if(j&&(j["Note"]||j["Information"])) throw {code:"limit",msg:String(j["Note"]||j["Information"])};
+    return j;
+  });
+}
+function errText(e){
+  var m=(e&&e.msg)?String(e.msg).slice(0,180):"";
+  switch(e&&e.code){
+    case "nokey": return "Inserisci la tua chiave gratuita Alpha Vantage nelle Impostazioni.";
+    case "net": return "Nessuna connessione, oppure Alpha Vantage non risponde. Riprova tra poco.";
+    case "limit": return "Alpha Vantage ha rifiutato la richiesta: limite del piano gratuito raggiunto (25 al giorno, 5 al minuto) o chiave non valida. Riprova più tardi. Dettaglio: "+m;
+    case "error": return "Alpha Vantage ha risposto con un errore. Controlla la chiave; se è giusta, ANT potrebbe non essere ancora nel loro archivio. Dettaglio: "+m;
+    case "empty": return "Alpha Vantage non ha ancora dati per ANT. Riprova nei prossimi giorni oppure usa il Diario.";
+    default: return "Aggiornamento non riuscito ("+(m||(e&&e.code)||"errore sconosciuto")+").";
+  }
+}
+function setStatus(t,kind){ var s=document.getElementById("refresh-status"); s.textContent=t; s.className="sub"+(kind?" "+kind:""); }
+function idleStatus(){
+  var fk=(typeof fhKey!=="undefined")&&fhKey;
+  if(!memKey&&!fk){ setStatus("Per i prezzi aggiornati imposta le chiavi gratuite nelle Impostazioni.",""); return; }
+  if(fk&&fhErr){ setStatus(fhErr,"down-t"); return; }
+  var parts=[];
+  if(fk&&live&&live.at) parts.push("Prezzo "+fmtWhen(live.at)+(isMarketOpen()?" · in diretta":""));
+  if(memKey&&apiCache.at) parts.push("storico "+fmtWhen(apiCache.at));
+  setStatus(parts.length?parts.join(" · "):"Non ancora aggiornato: premi Aggiorna.","");
+}
+var busy=false;
+function extras(){
+  var today=todayNY(), p=Promise.resolve();
+  if(!apiCache.fx||apiCache.fx.day!==today){
+    p=p.then(function(){ return avCall({"function":"CURRENCY_EXCHANGE_RATE",from_currency:"EUR",to_currency:"USD"}).then(function(j){
+      var r=j["Realtime Currency Exchange Rate"]; var v=r?parseNum(r["5. Exchange Rate"]):null;
+      if(v&&v>0.5&&v<2) apiCache.fx={rate:v,day:today,at:Date.now()};
+    }).catch(function(){}); });
+  }
+  if(!((typeof fhKey!=="undefined")&&fhKey)&&(!apiCache.news||apiCache.news.day!==today)){
+    p=p.then(function(){ return avCall({"function":"NEWS_SENTIMENT",tickers:SYMBOL,sort:"LATEST",limit:"20"}).then(function(j){
+      var f=Array.isArray(j.feed)?j.feed:[];
+      apiCache.news={day:today,at:Date.now(),items:f.slice(0,8).map(function(n){ return {t:String(n.title||""),u:String(n.url||""),s:String(n.source||""),tp:String(n.time_published||""),sent:String(n.overall_sentiment_label||"")}; })};
+    }).catch(function(){}); });
+  }
+  return p.then(function(){ lsSet(LS.cache,apiCache); });
+}
+function refreshData(){
+  if(busy) return Promise.resolve();
+  if(!memKey){ setStatus(errText({code:"nokey"}),"down-t"); location.hash="#impostazioni"; return Promise.resolve(); }
+  busy=true;
+  var btn=document.getElementById("btn-refresh"); btn.disabled=true; btn.textContent="Aggiorno…";
+  setStatus("Scarico i dati da Alpha Vantage…","");
+  var got={days:null,quote:null}, errs=[];
+  function fatal(e){ return e&&(e.code==="nokey"||e.code==="net"||e.code==="limit"); }
+  return avCall({"function":"TIME_SERIES_DAILY",symbol:SYMBOL,outputsize:"compact"}).then(function(j){
+    var s=j["Time Series (Daily)"];
+    if(s&&typeof s==="object"){
+      got.days=Object.keys(s).filter(function(d){ return d>="2026-11-19"; }).map(function(d){ var x=s[d]||{}; return {d:d,o:parseNum(x["1. open"]),h:parseNum(x["2. high"]),l:parseNum(x["3. low"]),c:parseNum(x["4. close"]),v:parseNum(x["5. volume"])}; }).filter(validRow);
+      if(!got.days.length) got.days=null;
+    }
+  }).catch(function(e){ if(fatal(e)) throw e; errs.push(e); }).then(function(){
+    return avCall({"function":"GLOBAL_QUOTE",symbol:SYMBOL}).then(function(j){
+      var g=j["Global Quote"];
+      if(g&&g["05. price"]){
+        var q={d:String(g["07. latest trading day"]||""),o:parseNum(g["02. open"]),h:parseNum(g["03. high"]),l:parseNum(g["04. low"]),c:parseNum(g["05. price"]),v:parseNum(g["06. volume"]),prev:parseNum(g["08. previous close"]),live:true};
+        if(validRow(q)) got.quote=q;
+      }
+    }).catch(function(e){ if(fatal(e)&&!got.days) throw e; errs.push(e); });
+  }).then(function(){
+    if(!got.days&&!got.quote) throw (errs[0]||{code:"empty"});
+    var days=(got.days||apiCache.days||[]).slice();
+    if(got.quote){ days=days.filter(function(r){ return r.d!==got.quote.d; }); days.push(got.quote); }
+    days.sort(function(a,b){ return a.d<b.d?-1:(a.d>b.d?1:0); });
+    apiCache.days=days; apiCache.at=Date.now(); lsSet(LS.cache,apiCache);
+    return extras();
+  }).then(function(){ idleStatus(); return true; }).catch(function(e){ setStatus(errText(e),"down-t"); return false; }).then(function(ok){
+    busy=false; btn.disabled=false; btn.textContent="Aggiorna"; refresh(); renderCalls(); return ok;
+  });
+}
+function sentIt(s){ var m={"Bullish":"positivo","Somewhat-Bullish":"abbastanza positivo","Neutral":"neutro","Somewhat-Bearish":"abbastanza negativo","Bearish":"negativo"}; return m[s]||s; }
+function renderLiveNews(){
+  var box=document.getElementById("live-news"); if(!box) return;
+  box.textContent="";
+  var items=(apiCache.news&&apiCache.news.items)||[];
+  if(!items.length){ box.appendChild(el("p",{class:"sub"},memKey?"Nessuna notizia scaricata per ora: arriveranno con il prossimo aggiornamento.":"Imposta la chiave Alpha Vantage nelle Impostazioni per ricevere le ultime notizie sul titolo.")); return; }
+  items.forEach(function(n){
+    var safe=/^https?:\/\//i.test(n.u);
+    var a=safe?el("a",{href:n.u,target:"_blank",rel:"noopener noreferrer"}):el("div",{style:"display:grid;grid-template-columns:92px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)"});
+    var tp=n.tp, dt=tp.length>=8?tp.slice(6,8)+"/"+tp.slice(4,6)+"/"+tp.slice(0,4):"";
+    a.appendChild(el("span",{class:"d"},dt));
+    var b=el("span"); b.appendChild(el("div",{class:"t"},n.t)); b.appendChild(el("div",{class:"s"},n.s+(n.sent?" · tono: "+sentIt(n.sent):"")));
+    a.appendChild(b); box.appendChild(a);
+  });
+}
+function initSettings(){
+  var k=document.getElementById("av-key"), m=document.getElementById("av-msg"), auto=document.getElementById("av-auto");
+  k.value=memKey;
+  auto.checked=lsGet(LS.auto,true)!==false;
+  auto.addEventListener("change",function(){ lsSet(LS.auto,auto.checked); });
+  document.getElementById("av-save").addEventListener("click",function(){
+    var v=k.value.trim();
+    if(!/^[A-Za-z0-9]{6,40}$/.test(v)){ m.textContent="La chiave non sembra completa: è una sequenza di lettere e numeri, di solito 16 caratteri, senza spazi."; m.className="msg down-t"; return; }
+    memKey=v; var ok=lsSet(LS.key,v);
+    m.textContent=(ok?"Chiave salvata su questo telefono.":"Chiave valida solo finché l'app resta aperta: il browser non permette di salvarla.")+" Aggiorno i dati…"; m.className="msg";
+    refreshData().then(function(res){ var st=document.getElementById("refresh-status"); m.textContent=res?"Collegamento riuscito. "+st.textContent:st.textContent; m.className="msg "+(res?"up-t":"down-t"); });
+  });
+  document.getElementById("av-clear").addEventListener("click",function(){ memKey=""; try{ localStorage.removeItem(LS.key); }catch(e){} k.value=""; m.textContent="Chiave rimossa da questo telefono."; m.className="msg"; idleStatus(); refresh(); });
+  document.getElementById("av-wipe").addEventListener("click",function(){ apiCache={days:[],fx:null,news:null,at:null}; lsSet(LS.cache,apiCache); m.textContent="Dati scaricati cancellati: restano quelli precaricati e il tuo Diario."; m.className="msg"; idleStatus(); refresh(); });
+  document.getElementById("btn-refresh").addEventListener("click",manualRefresh);
+  renderCalls(); idleStatus();
+}
+function maybeAuto(){ if(memKey&&lsGet(LS.auto,true)!==false&&(!apiCache.at||Date.now()-apiCache.at>30*60*1000)) refreshData(); }
+function initInstall(){
+  var deferred=null, b=document.getElementById("btn-install"), msg=document.getElementById("install-msg");
+  window.addEventListener("beforeinstallprompt",function(e){ e.preventDefault(); deferred=e; b.hidden=false; });
+  b.addEventListener("click",function(){ if(!deferred) return; deferred.prompt(); deferred.userChoice.then(function(c){ msg.textContent=c.outcome==="accepted"?"Installata: trovi l'icona ANT tra le app del telefono.":"Installazione annullata."; deferred=null; b.hidden=true; }); });
+  window.addEventListener("appinstalled",function(){ msg.textContent="App installata."; b.hidden=true; });
+  try{ if(window.matchMedia("(display-mode: standalone)").matches) msg.textContent="Stai già usando l'app installata."; }catch(e){}
+  if("serviceWorker" in navigator&&location.protocol==="https:"){ navigator.serviceWorker.register("./sw.js").catch(function(){}); }
+  document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") maybeAuto(); });
+}
+
+/* ---------- Analisi tecnica: calcolo indicatori ---------- */
+function nn(v){ return v!=null&&isFinite(v); }
+function smaA(a,n){ var o=new Array(a.length).fill(null); n=Math.round(n); if(!(n>0)) return o; for(var i=n-1;i<a.length;i++){ var s=0,ok=true; for(var j=i-n+1;j<=i;j++){ if(!nn(a[j])){ ok=false; break; } s+=a[j]; } if(ok) o[i]=s/n; } return o; }
+function wmaA(a,n){ var o=new Array(a.length).fill(null); n=Math.round(n); if(!(n>0)) return o; var den=n*(n+1)/2; for(var i=n-1;i<a.length;i++){ var s=0,ok=true; for(var j=0;j<n;j++){ var v=a[i-n+1+j]; if(!nn(v)){ ok=false; break; } s+=v*(j+1); } if(ok) o[i]=s/den; } return o; }
+function emaA(a,n,wilder){ var o=new Array(a.length).fill(null); n=Math.round(n); if(!(n>0)) return o; var al=wilder?1/n:2/(n+1), prev=null, s=0, c=0; for(var i=0;i<a.length;i++){ var v=a[i]; if(!nn(v)){ if(prev==null){ s=0; c=0; } continue; } if(prev==null){ s+=v; c++; if(c===n){ prev=s/n; o[i]=prev; } } else { prev=prev+al*(v-prev); o[i]=prev; } } return o; }
+function zip2(a,b,f){ return a.map(function(v,i){ return nn(v)&&nn(b[i])?f(v,b[i]):null; }); }
+function demaA(a,n){ var e1=emaA(a,n), e2=emaA(e1,n); return zip2(e1,e2,function(x,y){ return 2*x-y; }); }
+function temaA(a,n){ var e1=emaA(a,n), e2=emaA(e1,n), e3=emaA(e2,n); return e1.map(function(v,i){ return nn(v)&&nn(e2[i])&&nn(e3[i])?3*v-3*e2[i]+e3[i]:null; }); }
+function hmaA(a,n){ n=Math.round(n); if(n<2) return a.map(function(){return null;}); var h=wmaA(a,Math.round(n/2)), f=wmaA(a,n); return wmaA(zip2(h,f,function(x,y){ return 2*x-y; }),Math.round(Math.sqrt(n))); }
+function vwmaA(c,v,n){ var o=new Array(c.length).fill(null); n=Math.round(n); if(!(n>0)) return o; for(var i=n-1;i<c.length;i++){ var s=0,w=0,ok=true; for(var j=i-n+1;j<=i;j++){ if(!nn(c[j])||!nn(v[j])){ ok=false; break; } s+=c[j]*v[j]; w+=v[j]; } if(ok&&w>0) o[i]=s/w; } return o; }
+function rollA(a,n,fn){ var o=new Array(a.length).fill(null); n=Math.round(n); if(!(n>0)) return o; for(var i=n-1;i<a.length;i++){ var w=a.slice(i-n+1,i+1); if(w.every(nn)) o[i]=fn(w); } return o; }
+function hhA(a,n){ return rollA(a,n,function(w){ return Math.max.apply(null,w); }); }
+function llA(a,n){ return rollA(a,n,function(w){ return Math.min.apply(null,w); }); }
+function bbA(c,n,k){ var m=smaA(c,n); var sd=rollA(c,n,function(w){ var mu=w.reduce(function(s,x){return s+x;},0)/w.length; return Math.sqrt(w.reduce(function(s,x){return s+(x-mu)*(x-mu);},0)/w.length); }); return {mid:m, up:zip2(m,sd,function(x,y){return x+k*y;}), lo:zip2(m,sd,function(x,y){return x-k*y;})}; }
+function trA(B){ return B.map(function(b,i){ if(i===0) return b.h-b.l; var pc=B[i-1].c; return Math.max(b.h-b.l,Math.abs(b.h-pc),Math.abs(b.l-pc)); }); }
+function atrA(B,n){ return emaA(trA(B),n,true); }
+function kcA(B,n,m,k){ var c=B.map(function(b){return b.c;}); var mid=emaA(c,n), at=atrA(B,m); return {mid:mid, up:zip2(mid,at,function(x,y){return x+k*y;}), lo:zip2(mid,at,function(x,y){return x-k*y;})}; }
+function dcA(B,n){ var up=hhA(B.map(function(b){return b.h;}),n), lo=llA(B.map(function(b){return b.l;}),n); return {up:up, lo:lo, mid:zip2(up,lo,function(x,y){return (x+y)/2;})}; }
+function psarA(B,step,mx){ var o=new Array(B.length).fill(null); if(B.length<3) return o; var up=B[1].c>=B[0].c, af=step, ep=up?Math.max(B[0].h,B[1].h):Math.min(B[0].l,B[1].l), sar=up?Math.min(B[0].l,B[1].l):Math.max(B[0].h,B[1].h); o[1]=sar;
+  for(var i=2;i<B.length;i++){ sar=sar+af*(ep-sar); if(up){ sar=Math.min(sar,B[i-1].l,B[i-2].l); if(B[i].l<sar){ up=false; sar=ep; ep=B[i].l; af=step; } else if(B[i].h>ep){ ep=B[i].h; af=Math.min(af+step,mx); } } else { sar=Math.max(sar,B[i-1].h,B[i-2].h); if(B[i].h>sar){ up=true; sar=ep; ep=B[i].h; af=step; } else if(B[i].l<ep){ ep=B[i].l; af=Math.min(af+step,mx); } } o[i]=sar; } return o; }
+function rsiA(c,n){ var g=[null],l=[null]; for(var i=1;i<c.length;i++){ var d=c[i]-c[i-1]; g.push(d>0?d:0); l.push(d<0?-d:0); } var ag=emaA(g,n,true), al=emaA(l,n,true); return ag.map(function(x,i){ var y=al[i]; if(!nn(x)||!nn(y)) return null; if(y===0) return 100; return 100-100/(1+x/y); }); }
+function macdA(c,f,s,g){ var m=zip2(emaA(c,f),emaA(c,s),function(x,y){return x-y;}); var sig=emaA(m,g); return {m:m, s:sig, h:zip2(m,sig,function(x,y){return x-y;})}; }
+function stochA(B,k,sm,d){ var h=hhA(B.map(function(b){return b.h;}),k), l=llA(B.map(function(b){return b.l;}),k); var raw=B.map(function(b,i){ return nn(h[i])&&nn(l[i])&&h[i]>l[i]?(b.c-l[i])/(h[i]-l[i])*100:(nn(h[i])?50:null); }); var K=smaA(raw,sm); return {k:K, d:smaA(K,d)}; }
+function stochRsiA(c,r,s,k,d){ var R=rsiA(c,r), h=hhA(R,s), l=llA(R,s); var raw=R.map(function(v,i){ return nn(v)&&nn(h[i])&&nn(l[i])?(h[i]>l[i]?(v-l[i])/(h[i]-l[i])*100:50):null; }); var K=smaA(raw,k); return {k:K, d:smaA(K,d)}; }
+function cciA(B,n){ var tp=B.map(function(b){return (b.h+b.l+b.c)/3;}); var m=smaA(tp,n); var md=rollA(tp,n,function(w){ var mu=w.reduce(function(s,x){return s+x;},0)/w.length; return w.reduce(function(s,x){return s+Math.abs(x-mu);},0)/w.length; }); return tp.map(function(v,i){ return nn(m[i])&&nn(md[i])&&md[i]>0?(v-m[i])/(0.015*md[i]):null; }); }
+function wrA(B,n){ var h=hhA(B.map(function(b){return b.h;}),n), l=llA(B.map(function(b){return b.l;}),n); return B.map(function(b,i){ return nn(h[i])&&nn(l[i])&&h[i]>l[i]?(h[i]-b.c)/(h[i]-l[i])*-100:null; }); }
+function adxA(B,n){ var pdm=[0],mdm=[0]; for(var i=1;i<B.length;i++){ var u=B[i].h-B[i-1].h, d=B[i-1].l-B[i].l; pdm.push(u>d&&u>0?u:0); mdm.push(d>u&&d>0?d:0); } var at=emaA(trA(B),n,true), sp=emaA(pdm,n,true), sm=emaA(mdm,n,true); var pdi=zip2(sp,at,function(x,y){return y>0?100*x/y:null;}), mdi=zip2(sm,at,function(x,y){return y>0?100*x/y:null;}); var dx=zip2(pdi,mdi,function(x,y){return x+y>0?100*Math.abs(x-y)/(x+y):0;}); return {adx:emaA(dx,n,true), p:pdi, m:mdi}; }
+function mfiA(B,n){ var tp=B.map(function(b){return (b.h+b.l+b.c)/3;}); var o=new Array(B.length).fill(null); n=Math.round(n); for(var i=n;i<B.length;i++){ var pos=0,neg=0,ok=true; for(var j=i-n+1;j<=i;j++){ if(!nn(B[j].v)){ ok=false; break; } var f=tp[j]*B[j].v; if(tp[j]>tp[j-1]) pos+=f; else if(tp[j]<tp[j-1]) neg+=f; } if(ok) o[i]=neg===0?100:100-100/(1+pos/neg); } return o; }
+function rocA(c,n){ n=Math.round(n); return c.map(function(v,i){ return i>=n&&nn(c[i-n])&&c[i-n]!==0?(v-c[i-n])/c[i-n]*100:null; }); }
+function obvA(B){ var o=[], s=0, ok=true; B.forEach(function(b,i){ if(!nn(b.v)) ok=false; if(i>0&&nn(b.v)){ if(b.c>B[i-1].c) s+=b.v; else if(b.c<B[i-1].c) s-=b.v; } o.push(ok||i===0?s:s); }); return B.some(function(b){return nn(b.v);})?o:o.map(function(){return null;}); }
+function vwapA(B){ var o=[], day="", pv=0, vv=0; B.forEach(function(b){ var d=b.k.slice(0,10); if(d!==day){ day=d; pv=0; vv=0; } if(nn(b.v)&&b.v>0){ pv+=(b.h+b.l+b.c)/3*b.v; vv+=b.v; } o.push(vv>0?pv/vv:null); }); return o; }
+
+/* ---------- Analisi tecnica: catalogo e stili ---------- */
+var IND=[
+  {id:"sma",g:"Medie mobili",n:"SMA – media semplice",t:"ov",d:"Media aritmetica dei prezzi di chiusura. Fino a 3 linee: metti 0 per spegnerne una.",p:[["p1","Periodo 1"],["p2","Periodo 2"],["p3","Periodo 3"]]},
+  {id:"ema",g:"Medie mobili",n:"EMA – media esponenziale",t:"ov",d:"Dà più peso ai prezzi recenti, reagisce prima della SMA. Gli incroci tra EMA veloce e lenta sono il segnale più usato.",p:[["p1","Periodo 1"],["p2","Periodo 2"],["p3","Periodo 3"]]},
+  {id:"wma",g:"Medie mobili",n:"WMA – media ponderata",t:"ov",d:"Pesi crescenti in modo lineare verso i prezzi più recenti.",p:[["p1","Periodo 1"],["p2","Periodo 2"],["p3","Periodo 3"]]},
+  {id:"dema",g:"Medie mobili",n:"DEMA – doppia esponenziale",t:"ov",d:"Riduce il ritardo della EMA combinando due EMA.",p:[["p1","Periodo 1"],["p2","Periodo 2"],["p3","Periodo 3"]]},
+  {id:"tema",g:"Medie mobili",n:"TEMA – tripla esponenziale",t:"ov",d:"Ancora più reattiva della DEMA, ma più sensibile ai falsi segnali.",p:[["p1","Periodo 1"],["p2","Periodo 2"],["p3","Periodo 3"]]},
+  {id:"hma",g:"Medie mobili",n:"HMA – media di Hull",t:"ov",d:"Molto reattiva e poco rumorosa, apprezzata nel trading veloce.",p:[["p1","Periodo 1"],["p2","Periodo 2"],["p3","Periodo 3"]]},
+  {id:"vwma",g:"Medie mobili",n:"VWMA – media ponderata per i volumi",t:"ov",d:"Media in cui pesano di più le barre con molti scambi.",p:[["p1","Periodo 1"],["p2","Periodo 2"],["p3","Periodo 3"]]},
+  {id:"vwap",g:"Medie mobili",n:"VWAP – prezzo medio per volumi",t:"ov",d:"Prezzo medio della giornata pesato per i volumi; si azzera ogni giorno. Ha senso solo sui grafici intraday.",p:[]},
+  {id:"bb",g:"Bande e canali",n:"Bande di Bollinger",t:"ov",d:"Media ± deviazioni standard: misurano la volatilità e gli eccessi di prezzo.",p:[["n","Periodo"],["k","Deviazioni",0.1]]},
+  {id:"kc",g:"Bande e canali",n:"Canali di Keltner",t:"ov",d:"EMA ± multiplo dell'ATR: canale di volatilità più regolare delle Bollinger.",p:[["n","Periodo EMA"],["m","Periodo ATR"],["k","Moltiplicatore",0.1]]},
+  {id:"dc",g:"Bande e canali",n:"Canale di Donchian",t:"ov",d:"Massimo e minimo degli ultimi N periodi: base delle strategie di breakout.",p:[["n","Periodo"]]},
+  {id:"psar",g:"Bande e canali",n:"Parabolic SAR",t:"ov",d:"Punti sotto o sopra il prezzo che indicano la direzione del trend e un possibile stop.",p:[["step","Passo",0.01],["max","Massimo",0.01]]},
+  {id:"rsi",g:"Oscillatori",n:"RSI – forza relativa",t:"os",d:"Da 0 a 100: sopra la soglia alta ipercomprato, sotto quella bassa ipervenduto.",p:[["n","Periodo"],["ob","Soglia alta"],["os","Soglia bassa"]]},
+  {id:"macd",g:"Oscillatori",n:"MACD",t:"os",d:"Differenza tra due EMA e sua linea di segnale: incroci e istogramma indicano il momentum.",p:[["f","EMA veloce"],["s","EMA lenta"],["g","Segnale"]]},
+  {id:"stoch",g:"Oscillatori",n:"Stocastico",t:"os",d:"Posizione della chiusura nel range recente, da 0 a 100.",p:[["k","%K"],["sm","Smorzamento"],["d","%D"],["ob","Soglia alta"],["os","Soglia bassa"]]},
+  {id:"stochrsi",g:"Oscillatori",n:"Stocastico RSI",t:"os",d:"Lo stocastico applicato all'RSI: più rapido, utile per i tempi brevi.",p:[["r","Periodo RSI"],["s","Periodo stoc."],["k","%K"],["d","%D"]]},
+  {id:"cci",g:"Oscillatori",n:"CCI – Commodity Channel Index",t:"os",d:"Scostamento del prezzo dalla sua media: oltre ±100 movimenti forti.",p:[["n","Periodo"]]},
+  {id:"wr",g:"Oscillatori",n:"Williams %R",t:"os",d:"Da 0 a −100: sopra −20 ipercomprato, sotto −80 ipervenduto.",p:[["n","Periodo"]]},
+  {id:"roc",g:"Oscillatori",n:"ROC – variazione %",t:"os",d:"Variazione percentuale rispetto a N periodi prima.",p:[["n","Periodo"]]},
+  {id:"mfi",g:"Volumi",n:"MFI – Money Flow Index",t:"os",d:"Un RSI che tiene conto dei volumi: sopra 80 ipercomprato, sotto 20 ipervenduto.",p:[["n","Periodo"]]},
+  {id:"obv",g:"Volumi",n:"OBV – On Balance Volume",t:"os",d:"Somma i volumi dei giorni di rialzo e sottrae quelli di ribasso.",p:[]},
+  {id:"vol",g:"Volumi",n:"Volume con media",t:"os",d:"Volumi di ogni barra con la loro media mobile.",p:[["n","Periodo media"]]},
+  {id:"adx",g:"Trend e volatilità",n:"ADX / DMI",t:"os",d:"Forza del trend (ADX sopra 25 = trend forte) e direzione (+DI contro −DI).",p:[["n","Periodo"]]},
+  {id:"atr",g:"Trend e volatilità",n:"ATR – Average True Range",t:"os",d:"Escursione media delle barre: serve a dimensionare stop e target.",p:[["n","Periodo"]]}
+];
+var DEF={sma:{p1:20,p2:50,p3:200},ema:{p1:9,p2:21,p3:50},wma:{p1:9,p2:21,p3:0},dema:{p1:9,p2:21,p3:0},tema:{p1:9,p2:21,p3:0},hma:{p1:9,p2:21,p3:0},vwma:{p1:20,p2:0,p3:0},vwap:{},
+  bb:{n:20,k:2},kc:{n:20,m:10,k:1.5},dc:{n:20},psar:{step:0.02,max:0.2},rsi:{n:14,ob:70,os:30},macd:{f:12,s:26,g:9},stoch:{k:14,sm:3,d:3,ob:80,os:20},stochrsi:{r:14,s:14,k:3,d:3},
+  cci:{n:20},wr:{n:14},roc:{n:12},mfi:{n:14},obv:{},vol:{n:20},adx:{n:14},atr:{n:14}};
+var STYLES={
+  scalping:{l:"Scalping",tf:"1min",d:"Operazioni di pochi minuti su grafico a 1 minuto. Indicatori veloci con periodi corti e soglie RSI più larghe (80/20) per filtrare il rumore.",
+    o:{ema:{on:1,p1:5,p2:9,p3:21},hma:{on:1,p1:9,p2:0,p3:0},vwap:{on:1},bb:{on:1,n:20,k:2},rsi:{on:1,n:7,ob:80,os:20},macd:{on:1,f:3,s:10,g:16},stoch:{on:1,k:5,sm:3,d:3,ob:80,os:20},atr:{on:1,n:7},vol:{on:1,n:20},wr:{n:10},adx:{n:7},cci:{n:14},mfi:{n:7},roc:{n:9},dc:{n:10},stochrsi:{r:7,s:7,k:3,d:3}}},
+  intraday:{l:"Intraday",tf:"5min",d:"Posizioni aperte e chiuse nella stessa giornata su grafico a 5 minuti. EMA 9/20/50, VWAP come riferimento della seduta, RSI e MACD standard.",
+    o:{ema:{on:1,p1:9,p2:20,p3:50},vwap:{on:1},bb:{on:1,n:20,k:2},rsi:{on:1,n:14,ob:70,os:30},macd:{on:1,f:12,s:26,g:9},stoch:{on:1,k:14,sm:3,d:3,ob:80,os:20},atr:{on:1,n:14},vol:{on:1,n:20}}},
+  swing:{l:"Swing (breve termine)",tf:"D",d:"Posizioni da qualche giorno a qualche settimana su grafico giornaliero. EMA 20/50, SMA 50/200, RSI 14, MACD 12-26-9, ADX per la forza del trend.",
+    o:{ema:{on:1,p1:20,p2:50,p3:0},sma:{on:1,p1:50,p2:200,p3:0},bb:{on:1,n:20,k:2},rsi:{on:1,n:14,ob:70,os:30},macd:{on:1,f:12,s:26,g:9},adx:{on:1,n:14},atr:{on:1,n:14},obv:{on:1},vol:{on:1,n:20}}},
+  position:{l:"Position (medio termine)",tf:"D",d:"Posizioni di mesi su grafico giornaliero. Medie 50/100/200, canale di Donchian 55 per i breakout, RSI e MACD per il momentum.",
+    o:{sma:{on:1,p1:50,p2:100,p3:200},ema:{on:1,p1:21,p2:50,p3:0},rsi:{on:1,n:14,ob:70,os:30},macd:{on:1,f:12,s:26,g:9},adx:{on:1,n:14},dc:{on:1,n:55},obv:{on:1},vol:{on:1,n:50}}},
+  lungo:{l:"Investimento (lungo termine)",tf:"W",d:"Orizzonte di anni su grafico settimanale. SMA 10 e 40 settimane (≈ 50 e 200 giorni), RSI e MACD settimanali, OBV per l'accumulo.",
+    o:{sma:{on:1,p1:10,p2:40,p3:0},ema:{p1:13,p2:26,p3:0},rsi:{on:1,n:14,ob:70,os:30},macd:{on:1,f:12,s:26,g:9},obv:{on:1},vol:{on:1,n:10},roc:{n:13}}}
+};
+function presetInd(style){ var o={}; IND.forEach(function(x){ var base=Object.assign({},DEF[x.id]); var ov=(STYLES[style].o[x.id])||{}; var on=!!ov.on; var p=Object.assign(base,ov); delete p.on; o[x.id]={on:on,p:p}; }); return o; }
+var TFS=[["1min","1 minuto"],["5min","5 minuti"],["15min","15 minuti"],["30min","30 minuti"],["60min","1 ora"],["D","Giornaliero"],["W","Settimanale"]];
+function isIntra(tf){ return /min$/.test(tf); }
+var ta=lsGet("ant-ta-v1",null);
+if(!ta||!STYLES[ta.style]){ ta={style:"swing",dir:"long",custom:false,tf:"D",ind:presetInd("swing")}; }
+(function(){ var p=presetInd(ta.style); IND.forEach(function(x){ if(!ta.ind[x.id]) ta.ind[x.id]=p[x.id]; else ta.ind[x.id].p=Object.assign({},DEF[x.id],ta.ind[x.id].p); }); if(!TFS.some(function(t){return t[0]===ta.tf;})) ta.tf=STYLES[ta.style].tf; })();
+function saveTA(){ lsSet("ant-ta-v1",ta); }
+var intra=lsGet("ant-intra-v1",{})||{};
+
+/* ---------- Analisi tecnica: dati ---------- */
+function dailyBars(){ var d=allDays(), out=[]; d.forEach(function(r,i){ var pc=i>0?d[i-1].c:IPO; var o=nn(r.o)?r.o:pc; out.push({k:r.d,o:o,h:nn(r.h)?r.h:Math.max(o,r.c),l:nn(r.l)?r.l:Math.min(o,r.c),c:r.c,v:nn(r.v)?r.v:null}); }); return out; }
+function weeklyBars(){ var map={}, keys=[]; dailyBars().forEach(function(b){ var dt=new Date(b.k+"T12:00:00Z"); var wd=(dt.getUTCDay()+6)%7; dt.setUTCDate(dt.getUTCDate()-wd); var k=dt.toISOString().slice(0,10); if(!map[k]){ map[k]={k:k,o:b.o,h:b.h,l:b.l,c:b.c,v:b.v}; keys.push(k); } else { var w=map[k]; w.h=Math.max(w.h,b.h); w.l=Math.min(w.l,b.l); w.c=b.c; w.v=nn(w.v)||nn(b.v)?(w.v||0)+(b.v||0):null; } }); return keys.map(function(k){ return map[k]; }); }
+function getBars(tf){ if(tf==="D") return dailyBars(); if(tf==="W") return weeklyBars(); return mergeTicks((intra[tf]&&intra[tf].bars)||[],tf); }
+var intraBusy=false;
+function loadIntraday(force){
+  var tf=ta.tf; if(!isIntra(tf)) return Promise.resolve();
+  if(!memKey){ renderTA(); return Promise.resolve(); }
+  var c=intra[tf]; if(!force&&c&&Date.now()-c.at<15*60*1000){ renderTA(); return Promise.resolve(); }
+  if(intraBusy) return Promise.resolve(); intraBusy=true;
+  document.getElementById("ta-info").textContent="Scarico le barre a "+tfLabel(tf)+" da Alpha Vantage…";
+  return avCall({"function":"TIME_SERIES_INTRADAY",symbol:SYMBOL,interval:tf,outputsize:"compact"}).then(function(j){
+    var s=j["Time Series ("+tf+")"]; if(!s||typeof s!=="object") throw {code:"empty"};
+    var bars=Object.keys(s).sort().map(function(k){ var x=s[k]; return {k:k,o:parseNum(x["1. open"]),h:parseNum(x["2. high"]),l:parseNum(x["3. low"]),c:parseNum(x["4. close"]),v:parseNum(x["5. volume"])}; }).filter(function(b){ return nn(b.o)&&nn(b.h)&&nn(b.l)&&nn(b.c); });
+    if(!bars.length) throw {code:"empty"};
+    intra[tf]={at:Date.now(),bars:bars}; lsSet("ant-intra-v1",intra); taErr=null;
+  }).catch(function(e){ taErr=errText(e); }).then(function(){ intraBusy=false; renderTA(); });
+}
+var taErr=null;
+function tfLabel(tf){ for(var i=0;i<TFS.length;i++) if(TFS[i][0]===tf) return TFS[i][1].toLowerCase(); return tf; }
+function barLabel(k,tf,multiDay){ if(isIntra(tf)){ var t=k.slice(11,16); return multiDay?parseInt(k.slice(8,10),10)+"/"+parseInt(k.slice(5,7),10)+" "+t:t; } return (tf==="W"?"sett. ":"")+fmtDateShort(k); }
+
+/* ---------- Analisi tecnica: grafici ---------- */
+var OVC=["#f59e0b","#a855f7","#06b6d4","#ec4899","#84cc16","#f97316","#14b8a6","#eab308","#8b5cf6","#22d3ee","#fb7185","#4ade80"];
+function hexA(h,a){ var n=parseInt(h.replace("#",""),16); return "rgba("+((n>>16)&255)+","+((n>>8)&255)+","+(n&255)+","+a+")"; }
+function line(label,data,color,extra){ return Object.assign({type:"line",label:label,data:data,borderColor:color,backgroundColor:color,borderWidth:1.5,pointRadius:0,pointHitRadius:4,spanGaps:false,tension:0},extra||{}); }
+function constLine(label,n,val,color){ return line(label,new Array(n).fill(val),color,{borderDash:[4,4],borderWidth:1,pointHitRadius:0}); }
+function lastVal(a){ for(var i=a.length-1;i>=0;i--) if(nn(a[i])) return a[i]; return null; }
+function prevVal(a){ var f=false; for(var i=a.length-1;i>=0;i--) if(nn(a[i])){ if(f) return a[i]; f=true; } return null; }
+function firstIdx(a){ for(var i=0;i<a.length;i++) if(nn(a[i])) return i; return -1; }
+function f2(v,d){ return nn(v)?v.toLocaleString("it-IT",{minimumFractionDigits:d==null?2:d,maximumFractionDigits:d==null?2:d}):"—"; }
+function bigN(v){ if(!nn(v)) return "—"; var a=Math.abs(v); return a>=1e9?f2(v/1e9,2)+" mld":a>=1e6?f2(v/1e6,1)+" mln":a>=1e3?f2(v/1e3,1)+" mila":f2(v,0); }
+
+function renderTA(){
+  var tfSel=document.getElementById("ta-tf"); if(!tfSel) return;
+  tfSel.value=ta.tf; document.getElementById("ta-dir").value=ta.dir;
+  document.getElementById("ta-style-chip").textContent=STYLES[ta.style].l+(ta.custom?" · personalizzato":"");
+  Object.keys(charts).forEach(function(k){ if(k.indexOf("ta")===0) kill(k); });
+  var panels=document.getElementById("ta-panels"); panels.textContent="";
+  var B=getBars(ta.tf), n=B.length, info=document.getElementById("ta-info");
+  var need=[];
+  if(isIntra(ta.tf)&&!memKey&&!n){ info.textContent="Per i grafici intraday serve la chiave Alpha Vantage, oppure Finnhub con l'app aperta durante la seduta: impostale nelle Impostazioni."; }
+  else if(isIntra(ta.tf)&&!n){ info.textContent=taErr||"Nessuna barra per questo intervallo: premi Carica dati, oppure attendi le barre in diretta da Finnhub durante la seduta."; }
+  else { var tk=isIntra(ta.tf)&&B.some(function(b){return b.tick;}); var src=isIntra(ta.tf)?((intra[ta.tf]?"Alpha Vantage "+fmtWhen(intra[ta.tf].at):"")+(tk?(intra[ta.tf]?" + ":"")+"barre in diretta Finnhub (senza volumi)":"")+", ora di New York"):(apiCache.at?"sedute giornaliere (Alpha Vantage e dati precaricati)":"sedute precaricate e Diario"); info.textContent=n+" barre a "+tfLabel(ta.tf)+" · "+src+(taErr&&isIntra(ta.tf)?" · ultimo tentativo fallito: "+taErr:""); }
+  var sigT=document.getElementById("t-signals"); sigT.textContent="";
+  if(typeof Chart==="undefined"||!n){ document.getElementById("ta-summary").textContent="—"; document.getElementById("ta-legend").textContent=""; stratOnChart([],[]); return; }
+  var multi=isIntra(ta.tf)&&B[0].k.slice(0,10)!==B[n-1].k.slice(0,10);
+  var labels=B.map(function(b){ return barLabel(b.k,ta.tf,multi); });
+  var C=B.map(function(b){return b.c;}), V=B.map(function(b){return b.v;});
+  var up=css("--up"), down=css("--down"), acc=css("--accent"), muted=css("--muted");
+  var col=B.map(function(b){ return b.c>=b.o?up:down; });
+  var ds=[
+    {type:"bar",label:"_wick",data:B.map(function(b){return [b.l,b.h];}),backgroundColor:col,barThickness:n>60?1:2,grouped:false,order:3},
+    {type:"bar",label:"_body",data:B.map(function(b){return b.o===b.c?[b.o-0.01,b.c+0.01]:[b.o,b.c];}),backgroundColor:col,barPercentage:0.7,categoryPercentage:0.9,grouped:false,order:2}
+  ];
+  var sig=[], ci=0, I=ta.ind;
+  function nextC(){ return OVC[(ci++)%OVC.length]; }
+  function mark(id,len){ if(len>n) need.push(IND.filter(function(x){return x.id===id;})[0].n.split(" –")[0]+" "+len); }
+  var last=C[n-1];
+  ["sma","ema","wma","dema","tema","hma","vwma"].forEach(function(id){
+    if(!I[id].on) return; var lines=[];
+    ["p1","p2","p3"].forEach(function(k){ var p=Math.round(I[id].p[k]); if(!(p>0)) return;
+      var arr=id==="sma"?smaA(C,p):id==="ema"?emaA(C,p):id==="wma"?wmaA(C,p):id==="dema"?demaA(C,p):id==="tema"?temaA(C,p):id==="hma"?hmaA(C,p):vwmaA(C,V,p);
+      var nm=id.toUpperCase()+" "+p; ds.push(line(nm,arr,nextC(),{order:1})); lines.push({p:p,a:arr,nm:nm}); if(firstIdx(arr)<0) mark(id,p*(id==="dema"?2:id==="tema"?3:1));
+      var lv=lastVal(arr); if(nn(lv)) sig.push({i:nm,v:"$"+f2(lv),r:last>=lv?"Prezzo sopra la media":"Prezzo sotto la media",b:last>=lv?1:-1});
+    });
+    if(lines.length>=2){ var a=lines[0], b=lines[1]; var fa=lastVal(a.a), fb=lastVal(b.a); if(nn(fa)&&nn(fb)){ var fast=a.p<b.p?a:b, slow=a.p<b.p?b:a; var fv=lastVal(fast.a), sv=lastVal(slow.a); var pf=prevVal(fast.a), ps=prevVal(slow.a); var cross=nn(pf)&&nn(ps)&&((pf<ps)!==(fv<sv)); sig.push({i:fast.nm+" / "+slow.nm,v:f2(fv-sv),r:(fv>=sv?"Media veloce sopra la lenta":"Media veloce sotto la lenta")+(cross?" · incrocio appena avvenuto":""),b:fv>=sv?1:-1}); } }
+  });
+  if(I.vwap.on){ if(isIntra(ta.tf)){ var vw=vwapA(B); ds.push(line("VWAP",vw,nextC(),{borderWidth:2,order:1})); var lv=lastVal(vw); if(nn(lv)) sig.push({i:"VWAP",v:"$"+f2(lv),r:last>=lv?"Prezzo sopra il VWAP della seduta":"Prezzo sotto il VWAP della seduta",b:last>=lv?1:-1}); } else sig.push({i:"VWAP",v:"—",r:"Solo sui grafici intraday",b:0}); }
+  if(I.bb.on){ var bb=bbA(C,I.bb.p.n,I.bb.p.k), cB=nextC(); mark("bb",I.bb.p.n);
+    ds.push(line("Bollinger sup.",bb.up,cB,{order:1,borderWidth:1})); ds.push(line("Bollinger inf.",bb.lo,cB,{order:1,borderWidth:1,fill:"-1",backgroundColor:hexA(cB,0.08)})); ds.push(line("Bollinger media",bb.mid,cB,{order:1,borderWidth:1,borderDash:[3,3]}));
+    var u=lastVal(bb.up), l=lastVal(bb.lo); if(nn(u)&&nn(l)){ var pb=(last-l)/(u-l); sig.push({i:"Bollinger "+I.bb.p.n+","+I.bb.p.k,v:"%B "+f2(pb*100,0)+"%",r:last>u?"Sopra la banda superiore (eccesso al rialzo)":last<l?"Sotto la banda inferiore (eccesso al ribasso)":"Dentro le bande",b:last>u?-1:last<l?1:0}); } }
+  if(I.kc.on){ var kc=kcA(B,I.kc.p.n,I.kc.p.m,I.kc.p.k), cK=nextC(); mark("kc",Math.max(I.kc.p.n,I.kc.p.m));
+    ds.push(line("Keltner sup.",kc.up,cK,{order:1,borderWidth:1,borderDash:[6,3]})); ds.push(line("Keltner inf.",kc.lo,cK,{order:1,borderWidth:1,borderDash:[6,3]}));
+    var ku=lastVal(kc.up), kl=lastVal(kc.lo); if(nn(ku)) sig.push({i:"Keltner",v:"$"+f2(kl)+" – $"+f2(ku),r:last>ku?"Rottura al rialzo del canale":last<kl?"Rottura al ribasso del canale":"Dentro il canale",b:last>ku?1:last<kl?-1:0}); }
+  if(I.dc.on){ var dc=dcA(B,I.dc.p.n), cD=nextC(); mark("dc",I.dc.p.n);
+    ds.push(line("Donchian sup.",dc.up,cD,{order:1,borderWidth:1,stepped:true})); ds.push(line("Donchian inf.",dc.lo,cD,{order:1,borderWidth:1,stepped:true}));
+    var du=prevVal(dc.up), dl=prevVal(dc.lo); if(nn(du)) sig.push({i:"Donchian "+I.dc.p.n,v:"$"+f2(dl)+" – $"+f2(du),r:last>=du?"Nuovo massimo del periodo (breakout)":last<=dl?"Nuovo minimo del periodo":"Dentro il canale",b:last>=du?1:last<=dl?-1:0}); }
+  if(I.psar.on){ var ps=psarA(B,I.psar.p.step,I.psar.p.max); ds.push(line("Parabolic SAR",ps,nextC(),{showLine:false,pointRadius:2,order:1})); var sv=lastVal(ps); if(nn(sv)) sig.push({i:"Parabolic SAR",v:"$"+f2(sv),r:sv<last?"Punti sotto il prezzo: trend rialzista":"Punti sopra il prezzo: trend ribassista",b:sv<last?1:-1}); else mark("psar",3); }
+
+  stratOnChart(B,ds);
+  var po=baseOpts(); po.interaction={mode:"index",intersect:false}; po.scales.x.ticks.maxTicksLimit=8; po.scales.x.ticks.autoSkip=true; var loP=Math.min.apply(null,B.map(function(b){return b.l;})), hiP=Math.max.apply(null,B.map(function(b){return b.h;})), padP=Math.max((hiP-loP)*0.08,hiP*0.003);
+  po.scales.y.beginAtZero=false; po.scales.y.min=Math.floor((loP-padP)*100)/100; po.scales.y.max=Math.ceil((hiP+padP)*100)/100;
+  po.scales.y.ticks.callback=function(v){return "$"+f2(v);};
+  po.plugins.tooltip.filter=function(it){ return it.dataset.label!=="_wick"; };
+  po.plugins.tooltip.callbacks={ label:function(c){ if(c.dataset.label==="_body"){ var b=B[c.dataIndex]; return "A "+f2(b.o)+"  M "+f2(b.h)+"  m "+f2(b.l)+"  C "+f2(b.c); } return nn(c.parsed.y)?c.dataset.label+": "+f2(c.parsed.y):null; } };
+  charts.ta=new Chart(document.getElementById("c-ta"),{data:{labels:labels,datasets:ds},options:po});
+  var lg=document.getElementById("ta-legend"); lg.textContent="";
+  ds.slice(2).forEach(function(d){ if(/inf\.|media$/.test(d.label)||!d.label) return; var s=el("span"); var sw=el("i",{class:"sw"}); sw.style.background=d.borderColor; s.appendChild(sw); s.appendChild(document.createTextNode(d.label.replace(" sup.",""))); lg.appendChild(s); });
+
+  function panel(id,title,valText,mk){ var card=el("div",{class:"card",id:"ta-p-"+id}); var h=el("div",{class:"head"}); h.appendChild(el("h3",null,title)); h.appendChild(el("span",{class:"mono"},valText)); card.appendChild(h); var box=el("div",{class:"chart-box xs"}); var cv=el("canvas",{"aria-label":title}); box.appendChild(cv); card.appendChild(box); panels.appendChild(card); var o=baseOpts(); o.interaction={mode:"index",intersect:false}; o.scales.x.ticks.maxTicksLimit=6; o.plugins.tooltip.filter=function(it){ return !/^_/.test(it.dataset.label); }; o.plugins.tooltip.callbacks={label:function(c){ return nn(c.parsed.y)?c.dataset.label+": "+(Math.abs(c.parsed.y)>=1e5?bigN(c.parsed.y):f2(c.parsed.y)):null; }}; var cfg=mk(o); charts["ta_"+id]=new Chart(cv,{data:{labels:labels,datasets:cfg.ds},options:cfg.o||o}); }
+  function bounded(o,min,max){ o.scales.y.min=min; o.scales.y.max=max; return o; }
+  if(I.rsi.on){ var p=I.rsi.p, r=rsiA(C,p.n), rv=lastVal(r); if(!nn(rv)) mark("rsi",p.n+1);
+    panel("rsi","RSI "+p.n,f2(rv,1),function(o){ return {ds:[line("RSI",r,acc),constLine("_ob",n,p.ob,down),constLine("_os",n,p.os,up)],o:bounded(o,0,100)}; });
+    if(nn(rv)) sig.push({i:"RSI "+p.n,v:f2(rv,1),r:rv>=p.ob?"Ipercomprato (sopra "+p.ob+")":rv<=p.os?"Ipervenduto (sotto "+p.os+")":rv>=50?"Neutro, sopra 50":"Neutro, sotto 50",b:rv>=p.ob?-1:rv<=p.os?1:(rv>=50?1:-1)*0.5}); }
+  if(I.macd.on){ var p=I.macd.p, m=macdA(C,p.f,p.s,p.g), mv=lastVal(m.m), sv2=lastVal(m.s); if(!nn(sv2)) mark("macd",p.s+p.g);
+    panel("macd","MACD "+p.f+"-"+p.s+"-"+p.g,f2(mv,3),function(o){ return {ds:[{type:"bar",label:"Istogramma",data:m.h,backgroundColor:m.h.map(function(v){return nn(v)&&v>=0?hexA(up,0.6):hexA(down,0.6);}),order:2},line("MACD",m.m,acc,{order:1}),line("Segnale",m.s,"#f59e0b",{order:1})]}; });
+    if(nn(mv)&&nn(sv2)){ var pm=prevVal(m.m), pss=prevVal(m.s); var cr=nn(pm)&&nn(pss)&&((pm<pss)!==(mv<sv2)); sig.push({i:"MACD",v:f2(mv,3)+" / "+f2(sv2,3),r:(mv>=sv2?"MACD sopra il segnale":"MACD sotto il segnale")+(cr?" · incrocio appena avvenuto":"")+(mv>=0?", sopra lo zero":", sotto lo zero"),b:mv>=sv2?1:-1}); } }
+  if(I.stoch.on){ var p=I.stoch.p, s=stochA(B,p.k,p.sm,p.d), kv=lastVal(s.k), dv=lastVal(s.d); if(!nn(kv)) mark("stoch",p.k+p.sm);
+    panel("stoch","Stocastico "+p.k+","+p.sm+","+p.d,"%K "+f2(kv,1),function(o){ return {ds:[line("%K",s.k,acc),line("%D",s.d,"#f59e0b"),constLine("_ob",n,p.ob,down),constLine("_os",n,p.os,up)],o:bounded(o,0,100)}; });
+    if(nn(kv)) sig.push({i:"Stocastico",v:f2(kv,1)+(nn(dv)?" / "+f2(dv,1):""),r:kv>=p.ob?"Ipercomprato":kv<=p.os?"Ipervenduto":(nn(dv)&&kv>=dv?"%K sopra %D":"%K sotto %D"),b:kv>=p.ob?-1:kv<=p.os?1:(nn(dv)&&kv>=dv?0.5:-0.5)}); }
+  if(I.stochrsi.on){ var p=I.stochrsi.p, s=stochRsiA(C,p.r,p.s,p.k,p.d), kv=lastVal(s.k); if(!nn(kv)) mark("stochrsi",p.r+p.s+p.k);
+    panel("stochrsi","Stocastico RSI",f2(kv,1),function(o){ return {ds:[line("%K",s.k,acc),line("%D",s.d,"#f59e0b"),constLine("_80",n,80,down),constLine("_20",n,20,up)],o:bounded(o,0,100)}; });
+    if(nn(kv)) sig.push({i:"Stocastico RSI",v:f2(kv,1),r:kv>=80?"Ipercomprato":kv<=20?"Ipervenduto":"Neutro",b:kv>=80?-1:kv<=20?1:0}); }
+  if(I.cci.on){ var p=I.cci.p, cc=cciA(B,p.n), cv=lastVal(cc); if(!nn(cv)) mark("cci",p.n);
+    panel("cci","CCI "+p.n,f2(cv,0),function(o){ return {ds:[line("CCI",cc,acc),constLine("_100",n,100,down),constLine("_-100",n,-100,up)]}; });
+    if(nn(cv)) sig.push({i:"CCI "+p.n,v:f2(cv,0),r:cv>100?"Sopra +100: forte spinta al rialzo":cv<-100?"Sotto −100: forte spinta al ribasso":"Nella norma",b:cv>100?1:cv<-100?-1:0}); }
+  if(I.wr.on){ var p=I.wr.p, w=wrA(B,p.n), wv=lastVal(w); if(!nn(wv)) mark("wr",p.n);
+    panel("wr","Williams %R "+p.n,f2(wv,1),function(o){ return {ds:[line("%R",w,acc),constLine("_-20",n,-20,down),constLine("_-80",n,-80,up)],o:bounded(o,-100,0)}; });
+    if(nn(wv)) sig.push({i:"Williams %R",v:f2(wv,1),r:wv>-20?"Ipercomprato":wv<-80?"Ipervenduto":"Neutro",b:wv>-20?-1:wv<-80?1:0}); }
+  if(I.roc.on){ var p=I.roc.p, rc=rocA(C,p.n), rcv=lastVal(rc); if(!nn(rcv)) mark("roc",p.n+1);
+    panel("roc","ROC "+p.n,f2(rcv,2)+"%",function(o){ return {ds:[line("ROC %",rc,acc),constLine("_0",n,0,muted)]}; });
+    if(nn(rcv)) sig.push({i:"ROC "+p.n,v:f2(rcv,2)+"%",r:rcv>=0?"Momentum positivo":"Momentum negativo",b:rcv>=0?0.5:-0.5}); }
+  if(I.mfi.on){ var p=I.mfi.p, mf=mfiA(B,p.n), mfv=lastVal(mf); if(!nn(mfv)) mark("mfi",p.n+1);
+    panel("mfi","MFI "+p.n,f2(mfv,1),function(o){ return {ds:[line("MFI",mf,acc),constLine("_80",n,80,down),constLine("_20",n,20,up)],o:bounded(o,0,100)}; });
+    if(nn(mfv)) sig.push({i:"MFI "+p.n,v:f2(mfv,1),r:mfv>=80?"Ipercomprato con volumi":mfv<=20?"Ipervenduto con volumi":"Neutro",b:mfv>=80?-1:mfv<=20?1:0}); }
+  if(I.obv.on){ var ob=obvA(B), obv=lastVal(ob), pob=prevVal(ob);
+    panel("obv","OBV",bigN(obv),function(o){ o.scales.y.ticks.callback=function(v){return bigN(v);}; return {ds:[line("OBV",ob,acc)]}; });
+    if(nn(obv)&&nn(pob)) sig.push({i:"OBV",v:bigN(obv),r:obv>=pob?"In crescita: volumi in acquisto":"In calo: volumi in vendita",b:obv>=pob?0.5:-0.5}); }
+  if(I.vol.on){ var p=I.vol.p, vm=smaA(V,p.n), lvv=V[n-1], lvm=lastVal(vm);
+    panel("vol","Volume",bigN(lvv),function(o){ o.scales.y.ticks.callback=function(v){return bigN(v);}; o.scales.y.beginAtZero=true; return {ds:[{type:"bar",label:"Volume",data:V,backgroundColor:col.map(function(c){return hexA(c,0.55);}),order:2},line("Media "+p.n,vm,"#f59e0b",{order:1})]}; });
+    if(nn(lvv)&&nn(lvm)) sig.push({i:"Volume",v:bigN(lvv),r:lvv>=lvm*1.5?"Molto sopra la media":lvv>=lvm?"Sopra la media":"Sotto la media",b:0}); }
+  if(I.adx.on){ var p=I.adx.p, ad=adxA(B,p.n), av=lastVal(ad.adx), pv=lastVal(ad.p), mv2=lastVal(ad.m); if(!nn(av)) mark("adx",p.n*2);
+    panel("adx","ADX / DMI "+p.n,f2(av,1),function(o){ return {ds:[line("ADX",ad.adx,acc,{borderWidth:2}),line("+DI",ad.p,up),line("−DI",ad.m,down),constLine("_25",n,25,muted)]}; });
+    if(nn(av)&&nn(pv)) sig.push({i:"ADX "+p.n,v:f2(av,1),r:(av>=25?"Trend forte":av>=20?"Trend in formazione":"Trend debole o laterale")+(pv>=mv2?", +DI sopra −DI":", −DI sopra +DI"),b:av>=20?(pv>=mv2?1:-1):0}); }
+  if(I.atr.on){ var p=I.atr.p, at=atrA(B,p.n), atv=lastVal(at); if(!nn(atv)) mark("atr",p.n);
+    panel("atr","ATR "+p.n,"$"+f2(atv),function(o){ return {ds:[line("ATR",at,acc)]}; });
+    if(nn(atv)) sig.push({i:"ATR "+p.n,v:"$"+f2(atv)+" ("+f2(atv/last*100,1)+"%)",r:"Escursione media per barra: uno stop a 1,5–2 ATR sarebbe a $"+f2(ta.dir==="short"?last+1.5*atv:last-1.5*atv)+"–"+f2(ta.dir==="short"?last+2*atv:last-2*atv),b:0}); }
+
+  if(need.length) info.textContent+=" · Dati insufficienti per: "+need.join(", ")+" (servono altrettante barre).";
+  var h=el("thead"), tr=el("tr"); ["Indicatore","Valore","Lettura",ta.dir==="none"?"Direzione":"Per la tua posizione"].forEach(function(c){ tr.appendChild(el("th",null,c)); }); h.appendChild(tr); sigT.appendChild(h);
+  var tb=el("tbody"), score=0, cnt=0;
+  sig.forEach(function(s){ var row=el("tr"); row.appendChild(el("td",null,s.i)); row.appendChild(el("td",{class:"num"},s.v)); row.appendChild(el("td",null,s.r));
+    var b=ta.dir==="short"?-s.b:s.b, txt, cl;
+    if(ta.dir==="none"){ txt=s.b>0?"Rialzista":s.b<0?"Ribassista":"Neutra"; cl=s.b>0?"up":s.b<0?"down":""; }
+    else { txt=b>0?"A favore":b<0?"Contro":"Neutro"; cl=b>0?"up":b<0?"down":""; }
+    var td=el("td"); td.appendChild(el("span",{class:"chip "+cl},txt)); row.appendChild(td); tb.appendChild(row);
+    if(s.b!==0){ score+=s.b; cnt++; } });
+  if(!sig.length){ var r0=el("tr"); var c0=el("td",{colspan:"4"},"Nessun indicatore attivo con dati sufficienti. Attivane qualcuno nelle Impostazioni o scegli un intervallo con più barre."); r0.appendChild(c0); tb.appendChild(r0); }
+  sigT.appendChild(tb);
+  var sm=document.getElementById("ta-summary"), ratio=cnt?score/cnt:0;
+  sm.textContent=cnt?(ratio>0.25?"Prevalenza rialzista":ratio<-0.25?"Prevalenza ribassista":"Segnali misti")+" ("+cnt+" indicatori)":"—";
+  sm.className="chip "+(ratio>0.25?"up":ratio<-0.25?"down":"");
+}
+
+/* ---------- Impostazioni indicatori ---------- */
+function renderIndSettings(){
+  var st=document.getElementById("ta-styles"); st.textContent="";
+  Object.keys(STYLES).forEach(function(k){ var b=el("button",{type:"button",class:"seg"+(ta.style===k?" on":""),"aria-pressed":ta.style===k?"true":"false"},STYLES[k].l); b.addEventListener("click",function(){ ta.style=k; renderIndSettings(); }); st.appendChild(b); });
+  document.getElementById("ta-style-desc").textContent=STYLES[ta.style].d+" Intervallo consigliato: "+tfLabel(STYLES[ta.style].tf)+".";
+  document.getElementById("ta-custom").textContent=ta.custom?"Hai modificato alcuni parametri a mano.":"Parametri consigliati per lo stile scelto.";
+  var box=document.getElementById("ta-ind-list"); box.textContent=""; var grp="";
+  IND.forEach(function(x){
+    if(x.g!==grp){ grp=x.g; box.appendChild(el("h3",{class:"grp"},grp)); }
+    var row=el("div",{class:"ind-row"+(ta.ind[x.id].on?" on":"")});
+    var sw=el("label",{class:"switch"}); var cb=el("input",{type:"checkbox",id:"ind-"+x.id,"aria-label":"Attiva "+x.n}); cb.checked=ta.ind[x.id].on; sw.appendChild(cb); sw.appendChild(el("span",{class:"knob"}));
+    cb.addEventListener("change",function(){ ta.ind[x.id].on=cb.checked; ta.custom=true; row.classList.toggle("on",cb.checked); saveTA(); document.getElementById("ta-custom").textContent="Hai modificato alcuni parametri a mano."; renderTA(); });
+    var txt=el("div",{class:"ind-txt"}); txt.appendChild(el("b",null,x.n)); txt.appendChild(el("p",{class:"sub"},x.d));
+    var ps=el("div",{class:"ind-params"});
+    x.p.forEach(function(pp){ var lab=el("label",{class:"f"},pp[1]); var inp=el("input",{type:"number",step:String(pp[2]||1),min:"0",inputmode:"decimal",id:"ind-"+x.id+"-"+pp[0]}); inp.value=ta.ind[x.id].p[pp[0]]; inp.addEventListener("change",function(){ var v=parseFloat(inp.value); if(!isFinite(v)||v<0){ inp.value=ta.ind[x.id].p[pp[0]]; return; } ta.ind[x.id].p[pp[0]]=v; ta.custom=true; saveTA(); document.getElementById("ta-custom").textContent="Hai modificato alcuni parametri a mano."; renderTA(); }); lab.appendChild(inp); ps.appendChild(lab); });
+    row.appendChild(sw); row.appendChild(txt); row.appendChild(ps); box.appendChild(row);
+  });
+}
+function applyStyle(){ ta.ind=presetInd(ta.style); ta.tf=STYLES[ta.style].tf; ta.custom=false; saveTA(); applyStratStyle(ta.style); renderIndSettings(); renderTA(); var m=document.getElementById("ta-apply-msg"); m.textContent="Applicati i parametri per "+STYLES[ta.style].l+". Il grafico usa ora l'intervallo "+tfLabel(ta.tf)+"."; m.className="msg up-t"; if(isIntra(ta.tf)) loadIntraday(false); }
+function initTA(){
+  var tf=document.getElementById("ta-tf"); TFS.forEach(function(t){ tf.appendChild(el("option",{value:t[0]},t[1])); });
+  tf.addEventListener("change",function(){ ta.tf=tf.value; saveTA(); taErr=null; if(isIntra(ta.tf)) loadIntraday(false); else renderTA(); });
+  document.getElementById("ta-dir").addEventListener("change",function(e){ ta.dir=e.target.value; saveTA(); renderTA(); });
+  document.getElementById("ta-load").addEventListener("click",function(){ if(isIntra(ta.tf)) loadIntraday(true); else refreshData(); });
+  document.getElementById("ta-apply").addEventListener("click",applyStyle);
+  document.getElementById("ta-all-off").addEventListener("click",function(){ IND.forEach(function(x){ ta.ind[x.id].on=false; }); ta.custom=true; saveTA(); renderIndSettings(); renderTA(); });
+  renderIndSettings();
+}
+
+/* ---------- Avvisi di prezzo ---------- */
+var alerts=lsGet("ant-alerts-v1",[])||[];
+function saveAlerts(){ lsSet("ant-alerts-v1",alerts); }
+function renderAlerts(){
+  var t=document.getElementById("t-alerts"); if(!t) return; t.textContent="";
+  if(!alerts.length){ t.appendChild(el("tbody")).appendChild(el("tr")).appendChild(el("td",{class:"sub"},"Nessun avviso impostato.")); return; }
+  var tb=el("tbody");
+  alerts.forEach(function(a){ var r=el("tr"); r.appendChild(el("td",null,(a.dir==="up"?"Sale sopra ":"Scende sotto ")+fmtUSD(a.p))); var td=el("td"); td.appendChild(el("span",{class:"chip "+(a.fired?"warn":"acc")},a.fired?"Scattato "+fmtWhen(a.fired):"Attivo")); r.appendChild(td);
+    var td2=el("td",{class:"r"}); var b=el("button",{type:"button",class:"del"},"Elimina"); b.addEventListener("click",function(){ alerts=alerts.filter(function(x){return x!==a;}); saveAlerts(); renderAlerts(); }); td2.appendChild(b); r.appendChild(td2); tb.appendChild(r); });
+  t.appendChild(tb);
+}
+function checkAlerts(price){
+  if(!nn(price)) return; var hit=[];
+  alerts.forEach(function(a){ if(a.fired) return; if((a.dir==="up"&&price>=a.p)||(a.dir==="down"&&price<=a.p)){ a.fired=Date.now(); hit.push(a); } });
+  if(!hit.length) return; saveAlerts(); renderAlerts();
+  var msg="Avviso ANT: prezzo a "+fmtUSD(price)+" ("+hit.map(function(a){ return (a.dir==="up"?"sopra ":"sotto ")+fmtUSD(a.p); }).join(", ")+").";
+  var bn=document.getElementById("alert-banner"); bn.hidden=false; document.getElementById("alert-text").textContent=msg;
+  try{ if(navigator.vibrate) navigator.vibrate([200,100,200]); }catch(e){}
+  try{ if(window.Notification&&Notification.permission==="granted") new Notification("ANT Monitor",{body:msg}); }catch(e){}
+}
+function initAlerts(){
+  document.getElementById("al-add").addEventListener("click",function(){ var p=parseFloat(document.getElementById("al-price").value), d=document.getElementById("al-dir").value, m=document.getElementById("al-msg");
+    if(!(p>0)){ m.textContent="Inserisci un prezzo in dollari maggiore di zero."; m.className="msg down-t"; return; }
+    alerts.push({p:p,dir:d,fired:null}); saveAlerts(); renderAlerts(); m.textContent="Avviso aggiunto: viene controllato a ogni aggiornamento dei dati, mentre l'app è aperta."; m.className="msg up-t"; document.getElementById("al-price").value=""; });
+  document.getElementById("al-notif").addEventListener("click",function(){ var m=document.getElementById("al-msg");
+    if(!window.Notification){ m.textContent="Questo browser non supporta le notifiche: vedrai l'avviso in alto nell'app."; return; }
+    try{ Notification.requestPermission().then(function(r){ m.textContent=r==="granted"?"Notifiche attive.":"Notifiche non consentite: vedrai l'avviso in alto nell'app."; }); }catch(e){ m.textContent="Notifiche non disponibili qui: vedrai l'avviso in alto nell'app."; } });
+  document.getElementById("alert-close").addEventListener("click",function(){ document.getElementById("alert-banner").hidden=true; });
+  renderAlerts();
+}
+
+/* ---------- Aggiornamento periodico ---------- */
+function initEvery(){
+  var s=document.getElementById("av-every"); s.value=String(lsGet("ant-every",0));
+  s.addEventListener("change",function(){ lsSet("ant-every",parseInt(s.value,10)||0); });
+  setInterval(function(){ var ev=lsGet("ant-every",0); if(!ev||!memKey||!isMarketOpen()||busy) return; if(callsToday()>=22){ setStatus("Aggiornamento periodico sospeso: quasi finite le 25 richieste gratuite di oggi.","down-t"); return; } if(!apiCache.at||Date.now()-apiCache.at>=ev*60000){ refreshData().then(function(){ if(isIntra(ta.tf)&&currentView()==="tecnica"&&callsToday()<22) loadIntraday(true); }); } },60000);
+}
+function currentView(){ var h=(location.hash||"").replace("#",""); return h||"panoramica"; }
+
+/* ---------- Le mie operazioni ---------- */
+var trades=lsGet("ant-trades-v1",[])||[];
+function renderPortfolio(lastPrice){
+  var t=document.getElementById("t-trades"); if(!t) return; t.textContent="";
+  var fxNow=(apiCache.fx&&apiCache.fx.rate)||num("s-fx")||1.15;
+  var qty=0, cost=0, realized=0;
+  var sorted=trades.slice().sort(function(a,b){ return a.d<b.d?-1:a.d>b.d?1:0; });
+  var h=el("thead"), tr=el("tr"); ["Data","Tipo","Quantità","Prezzo","Cambio","Totale €",""].forEach(function(c,i){ tr.appendChild(el("th",{class:i>=2&&i<=5?"r":""},c)); }); h.appendChild(tr); t.appendChild(h);
+  var tb=el("tbody");
+  sorted.forEach(function(x){ var eur=x.q*x.p/x.fx;
+    if(x.t==="buy"){ qty+=x.q; cost+=eur+x.fee; } else { var avg=qty>0?cost/qty:0; var sq=Math.min(x.q,qty); realized+=sq*x.p/x.fx-x.fee-avg*sq; cost-=avg*sq; qty-=sq; }
+    var r=el("tr"); r.appendChild(el("td",{class:"num"},fmtDate(x.d))); r.appendChild(el("td",null,x.t==="buy"?"Acquisto":"Vendita")); r.appendChild(el("td",{class:"num r"},f2(x.q,x.q%1?3:0))); r.appendChild(el("td",{class:"num r"},fmtUSD(x.p))); r.appendChild(el("td",{class:"num r"},f2(x.fx,4))); r.appendChild(el("td",{class:"num r"},fmtEUR(x.t==="buy"?eur+x.fee:eur-x.fee)));
+    var td=el("td",{class:"r"}); var b=el("button",{type:"button",class:"del"},"Elimina"); b.addEventListener("click",function(){ trades=trades.filter(function(y){return y!==x;}); lsSet("ant-trades-v1",trades); refresh(); }); td.appendChild(b); r.appendChild(td); tb.appendChild(r); });
+  if(!sorted.length){ var r0=el("tr"); r0.appendChild(el("td",{colspan:"7",class:"sub"},"Nessuna operazione registrata.")); tb.appendChild(r0); }
+  t.appendChild(tb);
+  var val=qty*lastPrice/fxNow, unreal=val-cost;
+  document.getElementById("pf-qty").textContent=f2(qty,qty%1?3:0);
+  document.getElementById("pf-avg").textContent=qty>0?fmtEUR(cost/qty):"—";
+  document.getElementById("pf-val").textContent=fmtEUR(val);
+  var u=document.getElementById("pf-unreal"); u.textContent=qty>0?fmtEUR(unreal)+" ("+fmtPct(cost>0?unreal/cost*100:0)+")":"—"; u.className="val "+cls(unreal);
+  var rz=document.getElementById("pf-real"); rz.textContent=fmtEUR(realized); rz.className="val "+cls(realized);
+  document.getElementById("pf-fxnote").textContent="Valori in euro al cambio "+f2(fxNow,4)+(apiCache.fx?" (Alpha Vantage)":" (inserito nel simulatore)")+", prezzo medio di carico; tasse escluse.";
+}
+function initPortfolio(){
+  document.getElementById("tr-fx").addEventListener("input",function(e){ e.target.dataset.touched="1"; });
+  var d=document.getElementById("tr-date"); try{ d.value=new Date().toISOString().slice(0,10); }catch(e){}
+  document.getElementById("tr-form").addEventListener("submit",function(ev){ ev.preventDefault(); var m=document.getElementById("tr-msg");
+    var x={d:document.getElementById("tr-date").value,t:document.getElementById("tr-type").value,q:parseFloat(document.getElementById("tr-q").value),p:parseFloat(document.getElementById("tr-p").value),fx:parseFloat(document.getElementById("tr-fx").value),fee:parseFloat(document.getElementById("tr-fee").value)||0};
+    if(!x.d||!(x.q>0)||!(x.p>0)||!(x.fx>0)){ m.textContent="Compila data, quantità, prezzo e cambio."; m.className="msg down-t"; return; }
+    trades.push(x); lsSet("ant-trades-v1",trades); m.textContent="Operazione registrata."; m.className="msg up-t"; refresh(); });
+}
+
+/* ---------- Finnhub: prezzo in diretta ---------- */
+var FH="https://finnhub.io/api/v1/";
+var fhKey=lsGet("ant-fh-key","")||"";
+var live=lsGet("ant-live-v1",null);
+var ticksStore=lsGet("ant-ticks-v1",null)||{d:"",t:[]};
+var fhErr=null, fhBusy=false, lastPoll=0;
+function etKey(ms){ try{ return new Date(ms).toLocaleString("sv-SE",{timeZone:"America/New_York"}).replace("T"," "); }catch(e){ return new Date(ms).toISOString().replace("T"," ").slice(0,19); } }
+function fhGet(path){
+  if(!fhKey) return Promise.reject({code:"nokey"});
+  var u=FH+path+(path.indexOf("?")>=0?"&":"?")+"token="+encodeURIComponent(fhKey);
+  return fetch(u,{cache:"no-store"}).catch(function(){ throw {code:"net"}; }).then(function(r){
+    if(r.status===401||r.status===403) throw {code:"auth"};
+    if(r.status===429) throw {code:"limit"};
+    if(!r.ok) throw {code:"http",msg:"HTTP "+r.status};
+    return r.json();
+  });
+}
+function fhErrText(e){
+  switch(e&&e.code){
+    case "auth": return "Finnhub ha rifiutato la chiave: controlla di averla copiata tutta.";
+    case "limit": return "Troppe richieste a Finnhub in un minuto: rallento e riprovo.";
+    case "net": return "Finnhub non risponde: controlla la connessione.";
+    case "empty": return "Finnhub non restituisce ancora un prezzo per ANT.";
+    default: return "Finnhub: aggiornamento non riuscito"+(e&&e.msg?" ("+e.msg+")":"")+".";
+  }
+}
+function fhPoll(){
+  if(fhBusy||!fhKey) return Promise.resolve(false);
+  fhBusy=true; lastPoll=Date.now();
+  return fhGet("quote?symbol="+SYMBOL).then(function(j){
+    if(!j||!(j.c>0)) throw {code:"empty"};
+    var t=(j.t?j.t*1000:Date.now());
+    live={c:j.c,h:j.h,l:j.l,o:j.o,pc:j.pc,t:t,at:Date.now()}; lsSet("ant-live-v1",live); fhErr=null;
+    if(isMarketOpen()){
+      var k=etKey(t), d=k.slice(0,10);
+      if(ticksStore.d!==d) ticksStore={d:d,t:[]};
+      var lt=ticksStore.t[ticksStore.t.length-1];
+      if(!lt||lt.k!==k||lt.p!==j.c){ ticksStore.t.push({k:k,p:j.c}); if(ticksStore.t.length>3000) ticksStore.t=ticksStore.t.slice(-3000); lsSet("ant-ticks-v1",ticksStore); }
+    }
+    return true;
+  }).catch(function(e){ fhErr=fhErrText(e); if(e&&e.code==="limit") lastPoll=Date.now()+60000; return false; }).then(function(ok){ fhBusy=false; return ok; });
+}
+function fhNews(force){
+  if(!fhKey) return Promise.resolve();
+  if(!force&&apiCache.news&&apiCache.news.src==="fh"&&Date.now()-apiCache.news.at<60*60*1000) return Promise.resolve();
+  var to=new Date(), from=new Date(Date.now()-7*86400000);
+  return fhGet("company-news?symbol="+SYMBOL+"&from="+from.toISOString().slice(0,10)+"&to="+to.toISOString().slice(0,10)).then(function(arr){
+    if(!Array.isArray(arr)) return;
+    arr.sort(function(a,b){ return (b.datetime||0)-(a.datetime||0); });
+    apiCache.news={src:"fh",day:todayNY(),at:Date.now(),items:arr.slice(0,10).map(function(n){ var dt=new Date((n.datetime||0)*1000); var tp=dt.getFullYear()+String(dt.getMonth()+1).padStart(2,"0")+String(dt.getDate()).padStart(2,"0"); return {t:String(n.headline||""),u:String(n.url||""),s:String(n.source||""),tp:tp,sent:""}; })};
+    lsSet(LS.cache,apiCache);
+  }).catch(function(){});
+}
+function liveDay(){ if(!live||!(live.c>0)) return null; return etKey(live.t).slice(0,10); }
+function mergeTicks(bars,tf){
+  var iv=parseInt(tf,10); if(!(iv>0)) return bars;
+  var out=bars.map(function(b){ return Object.assign({},b); });
+  var lastK=out.length?out[out.length-1].k:"";
+  ticksStore.t.forEach(function(x){
+    var mm=parseInt(x.k.slice(14,16),10), hh=x.k.slice(11,13);
+    var bk=x.k.slice(0,11)+hh+":"+String(Math.floor(mm/iv)*iv).padStart(2,"0")+":00";
+    if(bk<lastK) return;
+    var lb=out[out.length-1];
+    if(lb&&lb.k===bk){ lb.h=Math.max(lb.h,x.p); lb.l=Math.min(lb.l,x.p); lb.c=x.p; lb.tick=true; }
+    else { out.push({k:bk,o:x.p,h:x.p,l:x.p,c:x.p,v:null,tick:true}); lastK=bk; }
+  });
+  return out;
+}
+function refreshLive(){
+  var days=allDays(), last=days[days.length-1];
+  renderQuote(days); checkAlerts(last.c); idleStatus();
+  var v=currentView();
+  if(v==="tecnica") renderTA();
+  else if(v==="panoramica"||v==="grafico"||v==="simulatore") refresh();
+}
+function liveLoop(){
+  if(!fhKey||document.hidden) return;
+  var every=parseInt(lsGet("ant-fh-every",30),10)||0; if(!every) return;
+  var gap=isMarketOpen()?every*1000:30*60*1000;
+  if(Date.now()-lastPoll<gap) return;
+  fhPoll().then(refreshLive);
+}
+function manualRefresh(){
+  var ps=[];
+  if(fhKey) ps.push(fhPoll().then(function(){ return fhNews(false); }));
+  if(memKey) ps.push(refreshData().then(function(){ if(currentView()==="tecnica"&&isIntra(ta.tf)) return loadIntraday(true); }));
+  if(!ps.length){ setStatus("Imposta almeno una chiave gratuita, Finnhub o Alpha Vantage, nelle Impostazioni.","down-t"); location.hash="#impostazioni"; return; }
+  var btn=document.getElementById("btn-refresh"); btn.disabled=true;
+  Promise.all(ps).then(function(){ btn.disabled=false; refresh(); refreshLive(); });
+}
+function initFinnhub(){
+  var k=document.getElementById("fh-key"), m=document.getElementById("fh-msg"), ev=document.getElementById("fh-every");
+  k.value=fhKey; ev.value=String(lsGet("ant-fh-every",30));
+  ev.addEventListener("change",function(){ lsSet("ant-fh-every",parseInt(ev.value,10)||0); });
+  document.getElementById("fh-save").addEventListener("click",function(){
+    var v=k.value.trim();
+    if(!/^[A-Za-z0-9_-]{10,80}$/.test(v)){ m.textContent="La chiave non sembra completa: copiala per intero dalla dashboard di Finnhub, senza spazi."; m.className="msg down-t"; return; }
+    fhKey=v; lsSet("ant-fh-key",v); m.textContent="Provo la chiave…"; m.className="msg";
+    fhPoll().then(function(ok){ if(ok){ m.textContent="Collegamento riuscito: ANT a "+fmtUSD(live.c)+" ("+fmtWhen(live.at)+")."; m.className="msg up-t"; fhNews(true).then(refresh); } else { m.textContent=fhErr||"Prova non riuscita."; m.className="msg down-t"; } refreshLive(); });
+  });
+  document.getElementById("fh-clear").addEventListener("click",function(){ fhKey=""; try{ localStorage.removeItem("ant-fh-key"); }catch(e){} k.value=""; m.textContent="Chiave Finnhub rimossa da questo dispositivo."; m.className="msg"; idleStatus(); });
+  setInterval(liveLoop,3000);
+  document.addEventListener("visibilitychange",function(){ if(!document.hidden){ lastPoll=0; liveLoop(); } });
+}
+
+/* ---------- Strategie ---------- */
+var SLP=[["sl","Stop (× ATR)",0.1],["tp","Target (× ATR)",0.1],["eod","Chiudi a fine giornata (1 = sì)",1]];
+var STRATS={
+  ema:{l:"Incrocio di medie EMA",d:"Entra quando la EMA veloce incrocia la lenta nella direzione della tua posizione, con filtro RSI facoltativo (sopra 50 per i long, sotto per gli short). Esce all'incrocio opposto, allo stop o al target.",p:[["f","EMA veloce",1],["s","EMA lenta",1],["rsi","Filtro RSI (1 = sì)",1]].concat(SLP),def:{f:9,s:21,rsi:1,sl:1.5,tp:2,eod:1}},
+  vwap:{l:"Rottura del VWAP",d:"Strategia intraday: entra quando il prezzo torna sopra il VWAP della seduta con RSI sopra 50 (sotto, per gli short). Esce quando ripassa il VWAP. Funziona solo con barre intraday.",p:[["rsi","Periodo RSI",1]].concat(SLP),def:{rsi:14,sl:1.5,tp:2,eod:1}},
+  bb:{l:"Ritorno alla media (Bollinger + RSI)",d:"Entra quando il prezzo chiude fuori dalla banda di Bollinger con RSI in eccesso, puntando al ritorno verso la media. Esce quando il prezzo torna alla banda centrale.",p:[["n","Periodo bande",1],["k","Deviazioni",0.1],["rsi","Periodo RSI",1],["ob","RSI alto",1],["os","RSI basso",1]].concat(SLP),def:{n:20,k:2,rsi:14,ob:70,os:30,sl:1.5,tp:0,eod:1}},
+  brk:{l:"Breakout del canale (Donchian)",d:"Entra quando il prezzo chiude oltre il massimo (o sotto il minimo) delle ultime N barre. Esce sulla rottura opposta di un canale più corto, come nel metodo Turtle.",p:[["n","Canale di entrata",1],["x","Canale di uscita",1]].concat(SLP),def:{n:20,x:10,sl:2,tp:0,eod:0}},
+  macd:{l:"MACD con filtro di trend",d:"Entra all'incrocio del MACD con la linea di segnale, solo se il prezzo è dalla parte giusta della EMA di trend. Esce all'incrocio opposto.",p:[["f","EMA veloce",1],["s","EMA lenta",1],["g","Segnale",1],["t","EMA di trend",1]].concat(SLP),def:{f:12,s:26,g:9,t:50,sl:2,tp:3,eod:0}},
+  stoch:{l:"Stocastico in zona estrema",d:"Strategia da scalping: entra quando %K incrocia %D uscendo dalla zona di ipervenduto (ipercomprato per gli short). Esce all'incrocio opposto nella zona estrema contraria.",p:[["k","%K",1],["d","%D",1],["ob","Soglia alta",1],["os","Soglia bassa",1]].concat(SLP),def:{k:5,d:3,ob:80,os:20,sl:1,tp:1.5,eod:1}}
+};
+var STRAT_STYLE={scalping:{id:"stoch",p:{k:5,d:3,ob:80,os:20,sl:1,tp:1.5,eod:1}},intraday:{id:"vwap",p:{rsi:14,sl:1.5,tp:2,eod:1}},swing:{id:"macd",p:{f:12,s:26,g:9,t:50,sl:2,tp:3,eod:0}},position:{id:"brk",p:{n:55,x:20,sl:2,tp:0,eod:0}},lungo:{id:"ema",p:{f:10,s:40,rsi:0,sl:0,tp:0,eod:0}}};
+(function(){ if(!ta.strat){ ta.strat={id:STRAT_STYLE[ta.style].id,params:{},show:true,alert:false}; } Object.keys(STRATS).forEach(function(k){ ta.strat.params[k]=Object.assign({},STRATS[k].def,ta.strat.params[k]||{}); }); if(!STRATS[ta.strat.id]) ta.strat.id="ema"; })();
+function applyStratStyle(style){ var s=STRAT_STYLE[style]; ta.strat.id=s.id; ta.strat.params[s.id]=Object.assign({},STRATS[s.id].def,s.p); saveTA(); renderStratControls(); }
+function crossUp(a,b,i){ return i>0&&nn(a[i])&&nn(b[i])&&nn(a[i-1])&&nn(b[i-1])&&a[i-1]<=b[i-1]&&a[i]>b[i]; }
+function crossDn(a,b,i){ return i>0&&nn(a[i])&&nn(b[i])&&nn(a[i-1])&&nn(b[i-1])&&a[i-1]>=b[i-1]&&a[i]<b[i]; }
+function stratSignals(id,p,B){
+  var n=B.length, C=B.map(function(b){return b.c;}), le=[],lx=[],se=[],sx=[], ov=[];
+  var H=B.map(function(b){return b.h;}), L=B.map(function(b){return b.l;});
+  if(id==="ema"){ var f=emaA(C,p.f), s=emaA(C,p.s), r=rsiA(C,14); ov=[["EMA "+p.f,f],["EMA "+p.s,s]];
+    for(var i=0;i<n;i++){ var u=crossUp(f,s,i), d=crossDn(f,s,i); le[i]=u&&(!p.rsi||(nn(r[i])&&r[i]>50)); lx[i]=d; se[i]=d&&(!p.rsi||(nn(r[i])&&r[i]<50)); sx[i]=u; } }
+  else if(id==="vwap"){ var v=isIntra(ta.tf)?vwapA(B):B.map(function(){return null;}), r2=rsiA(C,p.rsi); ov=[["VWAP",v]];
+    for(var i=0;i<n;i++){ var u=crossUp(C,v,i), d=crossDn(C,v,i); le[i]=u&&nn(r2[i])&&r2[i]>50; lx[i]=d; se[i]=d&&nn(r2[i])&&r2[i]<50; sx[i]=u; } }
+  else if(id==="bb"){ var bb=bbA(C,p.n,p.k), r3=rsiA(C,p.rsi); ov=[["Bollinger sup.",bb.up],["Bollinger media",bb.mid],["Bollinger inf.",bb.lo]];
+    for(var i=0;i<n;i++){ le[i]=nn(bb.lo[i])&&C[i]<bb.lo[i]&&nn(r3[i])&&r3[i]<p.os; lx[i]=nn(bb.mid[i])&&C[i]>=bb.mid[i]; se[i]=nn(bb.up[i])&&C[i]>bb.up[i]&&nn(r3[i])&&r3[i]>p.ob; sx[i]=nn(bb.mid[i])&&C[i]<=bb.mid[i]; } }
+  else if(id==="brk"){ var hn=hhA(H,p.n), ln=llA(L,p.n), hx=hhA(H,p.x), lxx=llA(L,p.x); ov=[["Massimo "+p.n,hn],["Minimo "+p.n,ln]];
+    for(var i=1;i<n;i++){ le[i]=nn(hn[i-1])&&C[i]>hn[i-1]; lx[i]=nn(lxx[i-1])&&C[i]<lxx[i-1]; se[i]=nn(ln[i-1])&&C[i]<ln[i-1]; sx[i]=nn(hx[i-1])&&C[i]>hx[i-1]; } }
+  else if(id==="macd"){ var m=macdA(C,p.f,p.s,p.g), t=emaA(C,p.t); ov=[["EMA trend "+p.t,t]];
+    for(var i=0;i<n;i++){ var u=crossUp(m.m,m.s,i), d=crossDn(m.m,m.s,i); le[i]=u&&nn(t[i])&&C[i]>t[i]; lx[i]=d; se[i]=d&&nn(t[i])&&C[i]<t[i]; sx[i]=u; } }
+  else if(id==="stoch"){ var st=stochA(B,p.k,3,p.d);
+    for(var i=0;i<n;i++){ var u=crossUp(st.k,st.d,i), d=crossDn(st.k,st.d,i); le[i]=u&&st.k[i-1]<p.os; lx[i]=d&&st.k[i-1]>p.ob; se[i]=d&&st.k[i-1]>p.ob; sx[i]=u&&st.k[i-1]<p.os; } }
+  return {le:le,lx:lx,se:se,sx:sx,ov:ov};
+}
+function runStrategy(B){
+  var id=ta.strat.id, p=ta.strat.params[id], n=B.length, sig=stratSignals(id,p,B);
+  var dir=ta.dir==="short"?"short":"long", en=dir==="long"?sig.le:sig.se, ex=dir==="long"?sig.lx:sig.sx, at=atrA(B,14), intraTF=isIntra(ta.tf);
+  var trades=[], pos=null;
+  for(var i=1;i<n;i++){ var b=B[i];
+    if(pos&&i>pos.i){ var why=null, px=null;
+      if(pos.stop!=null&&(dir==="long"?b.l<=pos.stop:b.h>=pos.stop)){ why="Stop"; px=pos.stop; }
+      else if(pos.tgt!=null&&(dir==="long"?b.h>=pos.tgt:b.l<=pos.tgt)){ why="Target"; px=pos.tgt; }
+      else if(ex[i]){ why="Segnale"; px=b.c; }
+      else if(p.eod&&intraTF&&i<n-1&&B[i+1].k.slice(0,10)!==b.k.slice(0,10)){ why="Fine giornata"; px=b.c; }
+      if(why){ trades.push({i0:pos.i,i1:i,e:pos.px,x:px,r:(dir==="long"?(px-pos.px):(pos.px-px))/pos.px*100,why:why}); pos=null; continue; }
+    }
+    if(!pos&&en[i]){ var a=at[i]; pos={i:i,px:b.c,stop:p.sl>0&&nn(a)?(dir==="long"?b.c-p.sl*a:b.c+p.sl*a):null,tgt:p.tp>0&&nn(a)?(dir==="long"?b.c+p.tp*a:b.c-p.tp*a):null}; }
+  }
+  return {sig:sig,trades:trades,open:pos,dir:dir};
+}
+var lastStKey=lsGet("ant-st-last","");
+function notify(msg){
+  var bn=document.getElementById("alert-banner"); bn.hidden=false; document.getElementById("alert-text").textContent=msg;
+  try{ if(navigator.vibrate) navigator.vibrate([200,100,200]); }catch(e){}
+  try{ if(window.Notification&&Notification.permission==="granted"){ if(navigator.serviceWorker&&navigator.serviceWorker.ready){ navigator.serviceWorker.ready.then(function(r){ r.showNotification("ANT Monitor",{body:msg,icon:"icons/icon-192.png"}); }).catch(function(){ new Notification("ANT Monitor",{body:msg}); }); } else new Notification("ANT Monitor",{body:msg}); } }catch(e){}
+}
+function stratOnChart(B,ds){
+  var card=document.getElementById("strat-card"); if(!card) return;
+  var stats=document.getElementById("st-stats"), tbl=document.getElementById("t-st"), now=document.getElementById("st-now");
+  stats.textContent=""; tbl.textContent="";
+  if(!B.length){ now.textContent="—"; now.className="chip"; return; }
+  var R=runStrategy(B), n=B.length, last=B[n-1].c, dir=R.dir;
+  if(ta.strat.show){
+    var ent=new Array(n).fill(null), exi=new Array(n).fill(null);
+    R.trades.forEach(function(t){ ent[t.i0]=dir==="long"?B[t.i0].l:B[t.i0].h; exi[t.i1]=t.x; });
+    if(R.open) ent[R.open.i]=dir==="long"?B[R.open.i].l:B[R.open.i].h;
+    var upC=css("--up"), dnC=css("--down");
+    ds.push(line(dir==="long"?"Entrata long":"Entrata short",ent,dir==="long"?upC:dnC,{showLine:false,pointStyle:"triangle",rotation:dir==="long"?0:180,pointRadius:7,pointHoverRadius:8,order:0}));
+    ds.push(line("Uscita",exi,css("--warn"),{showLine:false,pointStyle:"crossRot",pointRadius:7,pointBorderWidth:2,borderWidth:2,order:0}));
+    R.sig.ov.forEach(function(o){ if(!ds.some(function(d){ return d.label===o[0]; })) ds.push(line(o[0],o[1],css("--muted"),{borderDash:[2,3],borderWidth:1,order:1})); });
+  }
+  var T=R.trades, wins=T.filter(function(t){return t.r>0;}).length, eq=1, peak=1, mdd=0;
+  T.forEach(function(t){ eq*=1+t.r/100; peak=Math.max(peak,eq); mdd=Math.min(mdd,(eq-peak)/peak); });
+  var openR=R.open?(dir==="long"?(last-R.open.px):(R.open.px-last))/R.open.px*100:null;
+  [["Operazioni chiuse",String(T.length)],["Vincenti",T.length?f2(wins/T.length*100,0)+"%":"—"],["Rendimento totale",T.length?fmtPct((eq-1)*100):"—"],["Media per operazione",T.length?fmtPct(T.reduce(function(s,t){return s+t.r;},0)/T.length):"—"],["Massimo ribasso",T.length?fmtPct(mdd*100):"—"],["Posizione aperta",R.open?fmtPct(openR):"Nessuna"]].forEach(function(k,i){
+    var d=el("div",{class:"kpi"}); d.appendChild(el("div",{class:"lab"},k[0])); var v=el("div",{class:"val"},k[1]); if(i===2&&T.length) v.className="val "+cls(eq-1); if(i===5&&R.open) v.className="val "+cls(openR); d.appendChild(v); stats.appendChild(d); });
+  var h=el("thead"), tr=el("tr"); ["Entrata","Uscita","Prezzi","Risultato","Motivo"].forEach(function(c,i){ tr.appendChild(el("th",{class:i===3?"r":""},c)); }); h.appendChild(tr); tbl.appendChild(h);
+  var tb=el("tbody"), multi=isIntra(ta.tf);
+  T.slice(-12).reverse().forEach(function(t){ var r=el("tr"); r.appendChild(el("td",{class:"num"},barLabel(B[t.i0].k,ta.tf,multi))); r.appendChild(el("td",{class:"num"},barLabel(B[t.i1].k,ta.tf,multi))); r.appendChild(el("td",{class:"num"},f2(t.e)+" → "+f2(t.x))); r.appendChild(el("td",{class:"num r "+cls(t.r)},fmtPct(t.r))); r.appendChild(el("td",null,t.why)); tb.appendChild(r); });
+  if(!T.length){ var r0=el("tr"); r0.appendChild(el("td",{colspan:"5",class:"sub"},n<30?"Troppe poche barre per simulare questa strategia: prova un intervallo intraday.":"Nessuna operazione completata con questi parametri sui dati caricati.")); tb.appendChild(r0); }
+  tbl.appendChild(tb);
+  var lastK=B[n-1].k, ev=null;
+  if(R.open&&R.open.i===n-1) ev=(dir==="long"?"Entrata long":"Entrata short")+" a "+fmtUSD(B[n-1].c);
+  else if(T.length&&T[T.length-1].i1===n-1) ev="Uscita ("+T[T.length-1].why.toLowerCase()+") a "+fmtUSD(T[T.length-1].x);
+  if(R.open){ now.textContent=(ev||"In posizione dal "+barLabel(B[R.open.i].k,ta.tf,multi))+" · "+fmtPct(openR); now.className="chip "+(openR>=0?"up":"down"); }
+  else if(ev){ now.textContent=ev; now.className="chip warn"; }
+  else { now.textContent="Nessuna posizione aperta"; now.className="chip"; }
+  if(ev&&ta.strat.alert){ var key=ta.strat.id+"|"+ta.tf+"|"+lastK+"|"+ev; if(key!==lastStKey){ lastStKey=key; lsSet("ant-st-last",key); notify("Strategia "+STRATS[ta.strat.id].l+": "+ev+" ("+barLabel(lastK,ta.tf,true)+")."); } }
+}
+function renderStratControls(){
+  var sel=document.getElementById("st-id"); if(!sel) return;
+  if(!sel.options.length) Object.keys(STRATS).forEach(function(k){ sel.appendChild(el("option",{value:k},STRATS[k].l)); });
+  sel.value=ta.strat.id; document.getElementById("st-show").checked=!!ta.strat.show; document.getElementById("st-alert").checked=!!ta.strat.alert;
+  document.getElementById("st-desc").textContent=STRATS[ta.strat.id].d;
+  var box=document.getElementById("st-params"); box.textContent="";
+  STRATS[ta.strat.id].p.forEach(function(pp){ var lab=el("label",{class:"f"},pp[1]); var inp=el("input",{type:"number",step:String(pp[2]||1),min:"0",inputmode:"decimal",id:"st-"+pp[0]}); inp.value=ta.strat.params[ta.strat.id][pp[0]];
+    inp.addEventListener("change",function(){ var v=parseFloat(inp.value); if(!isFinite(v)||v<0){ inp.value=ta.strat.params[ta.strat.id][pp[0]]; return; } ta.strat.params[ta.strat.id][pp[0]]=v; saveTA(); renderTA(); }); lab.appendChild(inp); box.appendChild(lab); });
+}
+function initStrategies(){
+  renderStratControls();
+  document.getElementById("st-id").addEventListener("change",function(e){ ta.strat.id=e.target.value; saveTA(); renderStratControls(); renderTA(); });
+  document.getElementById("st-show").addEventListener("change",function(e){ ta.strat.show=e.target.checked; saveTA(); renderTA(); });
+  document.getElementById("st-alert").addEventListener("change",function(e){ ta.strat.alert=e.target.checked; saveTA(); if(e.target.checked&&window.Notification&&Notification.permission==="default"){ try{ Notification.requestPermission(); }catch(x){} } });
+  document.getElementById("st-reset").addEventListener("click",function(){ applyStratStyle(ta.style); renderTA(); });
+}
+
+/* ---------- TradingView ---------- */
+function loadTV(){
+  var box=document.getElementById("tv-box"); if(!box||box.dataset.loaded) return; box.dataset.loaded="1";
+  var th=document.documentElement.getAttribute("data-theme"); var dark=th?th==="dark":(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);
+  var w=el("div",{class:"tradingview-widget-container__widget"}); w.style.height="100%"; w.style.width="100%"; box.appendChild(w);
+  var s=document.createElement("script"); s.src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js"; s.async=true;
+  s.textContent=JSON.stringify({autosize:true,symbol:"NASDAQ:ANT",interval:"5",timezone:"Europe/Rome",theme:dark?"dark":"light",style:"1",locale:"it",allow_symbol_change:false,withdateranges:true,hide_side_toolbar:false,details:true,support_host:"https://www.tradingview.com"});
+  s.onerror=function(){ box.textContent="Il grafico di TradingView non si è caricato: controlla la connessione e riapri la scheda."; };
+  box.appendChild(s);
+}
+
+/* ---------- schede ---------- */
+var VIEWS=["panoramica","grafico","tecnica","live","ipo","conti","calendario","analisti","simulatore","diario","impostazioni"];
+function route(){
+  var h=(location.hash||"").replace("#","");
+  if(VIEWS.indexOf(h)<0) h="panoramica";
+  VIEWS.forEach(function(v){ document.getElementById("v-"+v).classList.toggle("on",v===h); });
+  document.querySelectorAll("#tabs a").forEach(function(a){ if(a.getAttribute("href")==="#"+h) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
+  Object.keys(charts).forEach(function(k){ charts[k].resize(); });
+  if(h==="tecnica"&&isIntra(ta.tf)) loadIntraday(false);
+  if(h==="live") loadTV();
+}
+window.addEventListener("hashchange",route);
+
+/* ---------- avvio ---------- */
+function refresh(){
+  var days=allDays(), last=days[days.length-1];
+  renderQuote(days); renderKPIs(days);
+  dayTable("t-days-mini",days,false); dayTable("t-days",days,true);
+  renderCharts(days); renderTargets(last); renderDiary();
+  var buy=document.getElementById("s-buy"); if(!buy.dataset.touched){ buy.value=last.c.toFixed(2); }
+  var ex=document.getElementById("s-exit"); if(!ex.dataset.touched){ ex.value=last.c; }
+  if(apiCache.fx&&apiCache.fx.rate){
+    var fx=document.getElementById("s-fx"), fx2=document.getElementById("s-fx2");
+    if(!fx.dataset.touched) fx.value=apiCache.fx.rate.toFixed(4);
+    if(!fx2.dataset.touched) fx2.value=apiCache.fx.rate.toFixed(4);
+    var trfx=document.getElementById("tr-fx"); if(trfx&&!trfx.dataset.touched) trfx.value=apiCache.fx.rate.toFixed(4);
+    document.getElementById("fx-note").textContent="Cambio di mercato da Alpha Vantage ("+fmtWhen(apiCache.fx.at)+"). Il tuo broker può applicare un cambio leggermente peggiore: correggilo se serve.";
+  }
+  sim();
+  if(document.getElementById("ta-tf").options.length) renderTA();
+  renderPortfolio(last.c); checkAlerts(last.c);
+}
+["s-cap","s-buy","s-fx","s-fx2","s-fee","s-frac","s-exit"].forEach(function(id){ var e=document.getElementById(id); e.addEventListener("input",function(){ e.dataset.touched="1"; sim(); }); e.addEventListener("change",sim); });
+["pf-tot","pf-pct"].forEach(function(id){ document.getElementById(id).addEventListener("input",pf); });
+document.getElementById("pf-use").addEventListener("click",function(){ document.getElementById("s-cap").value=Math.round(pf()); sim(); });
+
+route(); renderEvents(); pf(); renderStaticCharts(); refresh(); route();
+try{
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",function(){ renderStaticCharts(); refresh(); });
+  new MutationObserver(function(){ renderStaticCharts(); refresh(); }).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+}catch(e){}
+initSettings(); initTA(); initStrategies(); initAlerts(); initEvery(); initPortfolio(); initFinnhub(); initInstall();
+if(fhKey){ fhPoll().then(function(){ fhNews(false); refreshLive(); }); }
+document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") maybeAuto(); });
+refresh(); maybeAuto();
+})();
+</script>
+</body>
+</html>
